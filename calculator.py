@@ -2100,7 +2100,8 @@ def manage_not_main_window_close():
     added_win.withdraw()
     added_win.title(invisible_win_title)
     entry_box.focus_set()
-    beauty_letter_tape.wm_attributes('-topmost', 1)
+    if beauty_letter_tape:
+        beauty_letter_tape.wm_attributes('-topmost', 1)
     if bool(tape) and int(tape_canvas.cget('width')) == 0 and re.search(r'закрыть окно.*можно правой кнопкой мыши', tape_info_label.cget('text')):
         destroy_tape()
 
@@ -4015,6 +4016,7 @@ def on_freeing_wheel_button(event, added_win_is_making_query=False):
         set_del_mode(False)
     elif time.time() - pushing_wheel_time < 0.5 and event.x_root == push_wheel_x_coord and event.y_root == push_wheel_y_coord:
         if not added_win_is_making_query:
+            set_main_focus(event)
             close_main_win_with_layout_switching()
         else:
             manage_not_main_window_close()
