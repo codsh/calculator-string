@@ -2899,9 +2899,7 @@ def manage_key_event(key, just_from_added_win=False):
     diff_2sub1 = get_difference(old=recent_examples[-2][0], new=recent_examples[-1][0])
     difference1 = (difference2 + diff_2sub1, diff_2sub1 + difference2)[keysym == 'BackSpace']
     num_is_part_of_deleted = re.search(r'[0-9φπe.]', difference1) and not re.search(r'[0-9φπe.]', difference2)
-    if added_win.title() == 'инструкция' and keysym_char:
-        text_entry.tag_config('highlight', background=text_entry.tag_cget('sel', 'background'))
-        highlight_all_words(text_entry, re.sub(r'[^\s0-9φπeа-яА-ЯЁё"\'«»“”()/•+a-zA-z-√|!^]', r'', example_value), 'highlight')
+    highlight_all_words_if_instruction(keysym_char)
 
     if settings['history type'] == 'history' and (keysym in ('grave', 'Return', 'BackSpace', 'Delete', 'apostrophe', 'quotedbl') or
         keysym_char == 'ё' or num_is_part_of_deleted and is_num(recent_examples[-2][1], correct_answer_num_symbols)):
@@ -3910,7 +3908,8 @@ def paste_text(*key):
     
 def change_text(pasted, start=None, end=None):
     global indexes_of_selection, cursor_index, can_backspace, example_value
-    
+
+    old_example_value = example_value
     make_it_future()
     if start is None:
         start = indexes_of_selection['start']
@@ -3925,6 +3924,7 @@ def change_text(pasted, start=None, end=None):
     example_value = re.sub(r'(?<![\d.)])\s*E', 'e', example_value)
     example_value = re.sub(r'(?<=[\d.)])\s*e|e\s*(?=[\d.(])', 'E', example_value)
     add_to_last_examples_if_selection_or_cursor_change()
+    highlight_all_words_if_instruction(example_value != old_example_value)
     return start, end
     
     
@@ -4153,6 +4153,13 @@ def highlight_all_words(text_widget, word_to_find, tag_name="highlight"):
         
         # Прокручиваем к самому верху
         text_widget.yview(int(line_number) - 1)
+
+
+def highlight_all_words_if_instruction(keysym_char):
+    if added_win.title() == 'инструкция' and keysym_char:
+        text_entry.tag_config('highlight', background=text_entry.tag_cget('sel', 'background'))
+        highlight_all_words(text_entry, re.sub(r'[^\s0-9φπeа-яА-ЯЁё"\'«»“”()/•+a-zA-z-√|!^]', r'', example_value), 'highlight')
+        highlight_all_words(text_entry, example_value, 'highlight')
 
 
 def rank_text(key=None):
