@@ -3109,6 +3109,7 @@ def insert_values_in_inputs_without_date(new_entry_box_value, new_result_value, 
     if type(indexes_of_selection) is dict:
         entry_box.select_range(*indexes_of_selection.values())
     can_backspace = cursor_index != 0
+    highlight_all_words_if_instruction(True)
     
     
 def insert_values_in_inputs(new_entry_box_value, new_result_value, date_time_rounding, symbol, new_cursor_index=None):
@@ -4158,7 +4159,6 @@ def highlight_all_words(text_widget, word_to_find, tag_name="highlight"):
 def highlight_all_words_if_instruction(keysym_char):
     if added_win.title() == 'инструкция' and keysym_char:
         text_entry.tag_config('highlight', background=text_entry.tag_cget('sel', 'background'))
-        highlight_all_words(text_entry, re.sub(r'[^\s0-9φπeа-яА-ЯЁё"\'«»“”()/•+a-zA-z-√|!^]', r'', example_value), 'highlight')
         highlight_all_words(text_entry, example_value, 'highlight')
 
 
