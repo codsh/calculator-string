@@ -1299,10 +1299,10 @@ def solve_example(example=None, get_raw_ans=False):
     if re.search(r'Uu', example):
         return 'В примере есть модули без чисел внутри'
 
-    while example_brackets[:1] == example_brackets[-1:] == '()':  # говнокод
-        example_brackets = example_brackets[1:-1]
-    if not re.fullmatch(r'[\)u]*[U\(]*', example_brackets):
-        return 'Что-то не так со скобками, модулем или логарифмом!'
+    # while example_brackets[:1] == example_brackets[-1:] == '()':  # говнокод
+    #     example_brackets = example_brackets[1:-1]
+    # if not re.fullmatch(r'[\)u]*[U\(]*', example_brackets):
+    #     return 'Что-то не так со скобками, модулем или логарифмом!'
     
     example = rescope_example(example)
     if not example:
