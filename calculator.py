@@ -1302,7 +1302,6 @@ def solve_example(example=None, get_raw_ans=False):
     while example_brackets[:1] + example_brackets[-1:] == '()':  # говнокод
         example_brackets = example_brackets[1:-1]
     if not re.fullmatch(r'[\)u]*[U\(]*', example_brackets):
-        print(example_brackets)
         return 'Что-то не так со скобками, модулем или логарифмом!'
     
     example = rescope_example(example)
