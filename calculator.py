@@ -993,13 +993,13 @@ def create_perfect_example(non_perfect_example):
     if not non_perfect_example:
         return old_non_perf_examp
     non_perfect_example = f'({non_perfect_example})'
-    
     split_non_perfect_example = []
     for no_brack, brack in zip(re.split(r'[()Uu]', non_perfect_example), re.findall(r'[()Uu]', non_perfect_example)):
         split_non_perfect_example.append(no_brack)
         split_non_perfect_example.append(brack)
     split_non_perfect_example = ['R', 'R', 'R'] + [i for i in split_non_perfect_example if i] + ['R', 'R', 'R']
     while '(' in split_non_perfect_example or 'U' in split_non_perfect_example:
+        # print(split_non_perfect_example)
         for i in range(1, len(split_non_perfect_example) - 3):
             if split_non_perfect_example[i] + split_non_perfect_example[i + 2] not in ('()', 'Uu'):
                 continue
@@ -1025,7 +1025,6 @@ def create_perfect_example(non_perfect_example):
             except IndexError:
                 pass
             break
-    
     non_perfect_example = ''.join([i for i in split_non_perfect_example if i != 'R'])
     if re.fullmatch(r'\((?:-(?:[φπeE]|[0-9]+(?:\.[0-9]+)?))\)', non_perfect_example):
         non_perfect_example = re.sub(r'\((-(?:[φπeE]|[0-9]+(?:\.[0-9]+)?))\)', r'\1', non_perfect_example)
@@ -1050,6 +1049,7 @@ def create_perfect_example(non_perfect_example):
 
 
 def rescope_example(unscoped_example):
+    unscoped_example = replace_abs_signs_if_spaces_but_leave_outer_scopes(unscoped_example)[1:-1]
     unscoped_example = clear_q_with_content(unscoped_example, cursor_index)
     brackets = ''.join([i for i in unscoped_example if i in '()Uu'])
     
@@ -1164,7 +1164,6 @@ def q_solve_example(example):
 def solve_example(example=None, get_raw_ans=False):
     global perfect_example, ROUND_ANSWER_TO_MANUALLY, last_time_round_change
     perfect_example = ''
-
     example = (entry_box.get() if example is None else example).lower()
     modified_info = modify_info(example)
     if modified_info is not None:
@@ -1300,7 +1299,7 @@ def solve_example(example=None, get_raw_ans=False):
     if re.search(r'Uu', example):
         return 'В примере есть модули без чисел внутри'
     
-    if not re.fullmatch(r'[\)u]*[U\(]*', example_brackets):
+    if not re.fullmatch(r'[\)u]*[U\(]*', example_brackets[1:-1]):
         return 'Что-то не так со скобками, модулем или логарифмом!'
     
     example = rescope_example(example)
@@ -1383,7 +1382,6 @@ def solve_example(example=None, get_raw_ans=False):
     example = f'({example})'.replace('^-', '&').replace(',', '.').replace('(-', '(0-').replace('U-', 'U0-')
     example = re.sub(r'(\+|!|div|mod|U|u|•|:|\^|-|\(|\)|(?:(?<!mo)d(?!iv))?(?:arc)?(?:sin|cos|c?tg)|ln|lg|k|log|by|e|d|arc)', r' \1 ', example)
     example_for_calculations = [i for i in example.replace('&', ' ^- ').split() if i]
-
     perfect_example = create_perfect_example(pre_example)
     
     if not perfect_example:
@@ -2834,7 +2832,6 @@ def manage_key_event(key, just_from_added_win=False):
                 example_value = insert_in_example(example_value, f'.{keysym}')
             elif symbol_left_from_cursor() in 'πφ)' or symbol_left_from_cursor() == 'u' and bool(re.search(r'[0-9!)uπφeE]\s*u\s*$', example_value[:cursor_index])):
                 example_value = insert_in_example(example_value, f'/{keysym}')
-
             elif re.search(fr'{num_construct}$', exampled_value()[:cursor_index]) and last_keys_not_having_keytype_changed[-1] in ('kMmBbTQ'):
                 example_value = insert_in_example(example_value, f'•{keysym}')
             elif re.search(fr'{num_construct}•e$', exampled_value()[:cursor_index]) and last_keys_not_having_keytype_changed[-2] not in ('x', 'asterisk') and not re.search(fr'[Ee]-?{num_construct}•e$', exampled_value()[:cursor_index]):
@@ -2857,7 +2854,7 @@ def manage_key_event(key, just_from_added_win=False):
                 example_value = delete_in_example(example_value, -1)
                 example_value = insert_in_example(example_value, 'w')
             else:
-                example_value = insert_in_example(example_value, keysym)
+                example_value = insert_in_example(example_value, keysym)            
         elif keysym == 'Left':
             for i in reunite(united_symbols_with_scopes + united_symbols):  # сначала united_symbols_withscopes и только потом united_symbols
                 if (i_got_pattern := re.search(fr'\s*{i}\s*$', example_value[:cursor_index])):
@@ -3464,6 +3461,14 @@ def replace_abs_signs(val):
         if val[i + 1] == '|':
             val = val[:i + 1] + 'Uu'[val[i] in '0123456789!)uπφeE' or bool(re.match(r'[+•/^!\)]|mod|div', val[i + 2:]))] + val[i + 2:]
     return val[1:-1]
+
+
+def replace_abs_signs_if_spaces_but_leave_outer_scopes(val):
+    val = f'({val})'
+    for j in range(len(val) - 2): # i уже занято
+        if val[j + 1] == '|':
+            val = val[:j + 1] + 'Uu'[bool(re.search(r'[0123456789!)ueπφE]\s*$', val[j])) or bool(re.match(r'\s*(?:[+•:^!\)]|mod|div)', val[j + 2:]))] + val[j + 2:]
+    return val
     
 
 cursor_shift_intermediate_steps_at_del_mode = []
@@ -3642,10 +3647,7 @@ def replace_paste_symbols(string):
 
 
 def get_alternate_log_var(pasted_log_val):
-    pasted_log_val = f'({pasted_log_val})'
-    for j in range(len(pasted_log_val) - 2): # i уже занято
-        if pasted_log_val[j + 1] == '|':
-            pasted_log_val = pasted_log_val[:j + 1] + 'Uu'[bool(re.search(r'[0123456789!)ueπφE]\s*$', pasted_log_val[j])) or bool(re.match(r'\s*(?:[+•:^!\)]|mod|div)', pasted_log_val[j + 2:]))] + pasted_log_val[j + 2:]
+    pasted_log_val = replace_abs_signs_if_spaces_but_leave_outer_scopes(pasted_log_val)
     pasted_log_val = re.sub(fr'((?:by|log)\s*)({num_construct_with_spaces})', r'\1(\2)', pasted_log_val[1:-1].replace('U', '(U').replace('u', 'u)'))
     # pasted_log_val = re.sub(fr'({construct_with_num_or_roots_and_factorials})', r'(\1)', )
 
@@ -3738,10 +3740,7 @@ def paste_text(*key):
                 item2 = re.sub(r' {2,}', r' ', item2.replace('÷', '/').replace(':', '/').replace('//', 'div').replace('%', 'mod'))
                 item2 = re.sub(r' ?([^0-9\.]) ?', r'\1', item2)
 
-                item2 = f'({item2})'
-                for j in range(len(item2) - 2): # i уже занято
-                    if item2[j + 1] == '|':
-                        item2 = item2[:j + 1] + 'Uu'[bool(re.search(r'[0123456789!)ueπφE]\s*$', item2[j])) or bool(re.match(r'\s*(?:[+•:^!\)]|mod|div)', item2[j + 2:]))] + item2[j + 2:]
+                item2 = replace_abs_signs_if_spaces_but_leave_outer_scopes(item2)
                 item2 = item2[1:-1].replace('U', '(U').replace('u', 'u)')
 
                 item2 = re.sub(fr'((?:by|log)\s*)({num_construct_with_spaces})', r'\1(\2)', item2)
@@ -3874,10 +3873,7 @@ def paste_text(*key):
             replaced_paste = re.sub(r' {2,}', r' ', replaced_paste.replace('÷', '/').replace(':', '/').replace('//', 'div').replace('%', 'mod'))
             replaced_paste = re.sub(r' ?([^0-9\.]) ?', r'\1', replaced_paste)
 
-            replaced_paste = f'({replaced_paste})'
-            for j in range(len(replaced_paste) - 2): # i уже занято
-                if replaced_paste[j + 1] == '|':
-                    replaced_paste = replaced_paste[:j + 1] + 'Uu'[bool(re.search(r'[0123456789!)ueπφE]\s*$', replaced_paste[j])) or bool(re.match(r'\s*(?:[+•:^!\)]|mod|div)', replaced_paste[j + 2:]))] + replaced_paste[j + 2:]
+            replaced_paste = replace_abs_signs_if_spaces_but_leave_outer_scopes(replaced_paste)
             replaced_paste = replaced_paste[1:-1].replace('U', '(U').replace('u', 'u)')
 
             replaced_paste = re.sub(fr'((?:by|log)\s*)({num_construct_with_spaces})', r'\1(\2)', replaced_paste)
