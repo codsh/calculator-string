@@ -2832,8 +2832,9 @@ def manage_key_event(key, just_from_added_win=False):
             last_keys_not_having_keytype_changed = list(filter(lambda key: key != 'changed', last_keys))
             if re.search(r'(?:[^0-9.]|^)\s*0\s*$', exampled_value(example_value)[:cursor_index]):
                 example_value = insert_in_example(example_value, f'.{keysym}')
-            elif symbol_left_from_cursor() in 'uπφ)':
+            elif symbol_left_from_cursor() in 'πφ)' or symbol_left_from_cursor() == 'u' and bool(re.search(r'[0-9!)uπφeE]\s*u\s*$', example_value[:cursor_index])):
                 example_value = insert_in_example(example_value, f'/{keysym}')
+
             elif re.search(fr'{num_construct}$', exampled_value()[:cursor_index]) and last_keys_not_having_keytype_changed[-1] in ('kMmBbTQ'):
                 example_value = insert_in_example(example_value, f'•{keysym}')
             elif re.search(fr'{num_construct}•e$', exampled_value()[:cursor_index]) and last_keys_not_having_keytype_changed[-2] not in ('x', 'asterisk') and not re.search(fr'[Ee]-?{num_construct}•e$', exampled_value()[:cursor_index]):
