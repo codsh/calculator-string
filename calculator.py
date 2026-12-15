@@ -228,26 +228,28 @@ MAX_COORD = screen_height - TASKBAR_HEIGHT - screen_width // 61
 MAX_LOW_COORD = screen_height - TASKBAR_HEIGHT
 MIN_X_COORD = screen_width // 12
 
-with open(f'{FILES}/history.json', 'r') as history_file:
-    try:
+try:
+    with open(f'{FILES}/history.json', 'r', encoding='utf-8') as history_file:
         history_of_calculations = json.load(history_file)
-    except json.decoder.JSONDecodeError:
-        history_of_calculations = 'Пример\nРезультат вычислений\nДата время вычисления (точность округления): 1-й запуск программы ' + str(datetime.datetime.today())[:-7].replace('-', '.') + ' (округление по умолчанию)'
-        rewrite_json('history')
-with open(f'{FILES}/recents.json', 'r') as recents_file:
-    try:
+except (FileNotFoundError, json.decoder.JSONDecodeError):
+    history_of_calculations = 'Пример\nРезультат вычислений\nДата время вычисления (точность округления): 1-й запуск программы ' + str(datetime.datetime.today())[:-7].replace('-', '.') + ' (округление по умолчанию)'
+    rewrite_json('history')
+
+try:
+    with open(f'{FILES}/recents.json', 'r', encoding='utf-8') as recents_file:
         recents = json.load(recents_file)
-    except json.decoder.JSONDecodeError:
-        recents = {'closing time': [0 for _ in range(3)], 'example before closing': '', 'cursor before closing': 0, 'cursor before moving calc': 0,
-                   'recent examples': [['', '', '', ''] for _ in range(100)], 'last examples': [['', '', '', '', '', ''],],
-                   'low': MAX_COORD, 'mid': MAX_COORD // 2, 'top': 0, 'mouse coords': {'x': 0, 'y': 0}, 'win theme alike calc': True, 'rounding info longer': 3}
-        rewrite_json('recents')
-with open(f'{FILES}/settings.json', 'r') as settings_file:
-    try:
+except (FileNotFoundError, json.decoder.JSONDecodeError):
+    recents = {'closing time': [0 for _ in range(3)], 'example before closing': '', 'cursor before closing': 0, 'cursor before moving calc': 0,
+               'recent examples': [['', '', '', ''] for _ in range(100)], 'last examples': [['', '', '', '', '', ''],],
+               'low': MAX_COORD, 'mid': MAX_COORD // 2, 'top': 0, 'mouse coords': {'x': 0, 'y': 0}, 'win theme alike calc': True, 'rounding info longer': 3}
+    rewrite_json('recents')
+
+try:
+    with open(f'{FILES}/settings.json', 'r', encoding='utf-8') as settings_file:
         settings = json.load(settings_file)
-    except json.decoder.JSONDecodeError:
-        settings = {'y': MAX_COORD, 'x': 0, 'history length': 4000, 'history type': 'history', 'theme': ('dark', 'light')[not is_dark_theme()], 'scale': 3, 'round': 'по умолчанию'}
-        rewrite_json('settings')
+except (FileNotFoundError, json.decoder.JSONDecodeError):
+    settings = {'y': MAX_COORD, 'x': 0, 'history length': 4000, 'history type': 'history', 'theme': ('dark', 'light')[not is_dark_theme()], 'scale': 3, 'round': 'по умолчанию'}
+    rewrite_json('settings')
 if recents['rounding info longer'] == 0:
     recents['rounding info longer'] = (time.time() - recents['closing time'][-1] > 28 * DAY) * 2
 
@@ -453,11 +455,11 @@ def opening_animation():
 
         def animate(self):
             self.frame += 1
-            dt = 2.2  
+            dt = 4.5
             virtual_frame = self.frame * dt
             
-            start_frame = 10        
-            transform_duration = 18 
+            start_frame = 5
+            transform_duration = 10
             
             progress = 0.0 if self.frame <= start_frame else min(1.0, (self.frame - start_frame) / transform_duration)
             
@@ -2612,10 +2614,17 @@ def manage_key_event(key, just_from_added_win=False):
                         last_indx_of_part = len(example_value[:cursor_index])
                         for indx in range(last_indx_of_part - 1, -1, -1):
                             example_value_part = example_value[indx:last_indx_of_part]
-                            if example_value_part.count(start_scope) == example_value_part.count(end_scope):
+                            start_scope_count, end_scope_count = example_value_part.count(start_scope), example_value_part.count(end_scope)
+                            if start_scope_count == end_scope_count:
                                 cursor_index_shift = (last_indx_of_part - indx)
                                 cursor_index -= cursor_index_shift
                                 example_value = insert_in_example(example_value, 'log')
+                                cursor_index += cursor_index_shift
+                                break
+                            elif indx == 0:
+                                cursor_index_shift = (last_indx_of_part - indx)
+                                cursor_index -= cursor_index_shift
+                                example_value = insert_in_example(example_value, 'log' + (end_scope_count - start_scope_count) * start_scope)
                                 cursor_index += cursor_index_shift
                                 break
                     else:

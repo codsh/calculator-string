@@ -42,8 +42,21 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "C:\Users\leoni\Documents\код\calculator-string\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-; NOTE: Don't use "Flags: ignoreversion" on any shared system files.
+; 1. Главный исполняемый файл программы
+Source: "C:\Users\leoni\Documents\код\calculator-string\calculator.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+; 2. Папка зависимостей _internal (необходима для работы exe, собранного через PyInstaller)
+Source: "C:\Users\leoni\Documents\код\calculator-string\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; 3. Папка data со всеми файлами (greetings.json, help.txt и др.)
+Source: "C:\Users\leoni\Documents\код\calculator-string\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; 4. Папка icons с иконками интерфейса
+Source: "C:\Users\leoni\Documents\код\calculator-string\icons\*"; DestDir: "{app}\icons"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; 5. Файл лицензии (кидать надо, так как он указан у вас выше в Setup в параметре LicenseFile)
+Source: "C:\Users\leoni\Documents\код\calculator-string\installation\license.txt"; DestDir: "{app}"; Flags: ignoreversion
+
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
