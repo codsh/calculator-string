@@ -4667,6 +4667,7 @@ def check_theme_or_geometry_change():
         if widget_under_mouse and widget_under_mouse.winfo_toplevel() == tape:
             tape_creation_time = time.time()
 
+    b = None
     if curr_time - last_time_main_win_geometry_change > 1 and re.search(calc_geometry_state_change_expression, res_val):
         result.delete(0, END)
         result.insert(END, val_before_last_main_win_geometry_change)
@@ -4679,8 +4680,8 @@ def check_theme_or_geometry_change():
             ctrl_backspace('', no_cut=True)
             main_win.after(20, unbind_left_button)
             example_value = entry_box.get()
-    elif bool(tape) and int(tape_canvas.cget('width')) == 0 and ('абсолютно любое окно закрывают esc и ctrl+w' in (a := tape_info_label.cget('text')) or (b := re.search(r'закрыть окно.* можно правой кнопкой мыши', a))):
-        if curr_time - tape_creation_time > (15, 4)[bool(b)]:
+    elif bool(tape) and int(tape_canvas.cget('width')) == 0 and ('абсолютно любое окно закрывают esc и ctrl+w' in (a := tape_info_label.cget('text')) or (b := re.search(r'закрыть окно .* можно правой кнопкой мыши', a))):
+        if curr_time - tape_creation_time > (15, 3)[bool(b)]:
             destroy_tape()
     elif curr_time - tape_creation_time > (1.5, 5)[bool(tape) and int(tape_canvas.cget('width')) == 0 and ' – нажми меня, чтобы поменять местами аргументы логарифмов' in tape_info_label.cget('text')]:
         destroy_tape()
