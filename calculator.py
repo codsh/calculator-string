@@ -1298,8 +1298,10 @@ def solve_example(example=None, get_raw_ans=False):
         return 'В примере есть скобки без чисел внутри'
     if re.search(r'Uu', example):
         return 'В примере есть модули без чисел внутри'
-    
-    if not re.fullmatch(r'[\)u]*[U\(]*', example_brackets[1:-1]):
+
+    while example_brackets[:1] == example_brackets[-1:] == '()':  # говнокод
+        example_brackets = example_brackets[1:-1]
+    if not re.fullmatch(r'[\)u]*[U\(]*', example_brackets):
         return 'Что-то не так со скобками, модулем или логарифмом!'
     
     example = rescope_example(example)
@@ -2392,7 +2394,7 @@ def insertion_if_division_of_one(left_symbol, arg, example, destroy_nearby_scope
     elif arg == 'φ':
         return (insert_in_example, destroy_nearby_bracks)[destroy_nearby_scopes](example, '!' if left_symbol in '0123456789φπevwEထu)!' else 'φ')
     else:
-        return (insert_in_example, destroy_nearby_bracks)[destroy_nearby_scopes](example, f'{'•' if left_symbol in '0123456789φπevwEထu)!' and not re.search(r'div$', exampled_value(example)) else ''}{arg}')
+        return (insert_in_example, destroy_nearby_bracks)[destroy_nearby_scopes](example, f'{'•' if (left_symbol in '0123456789φπevwEထ)!' or left_symbol == 'u' and bool(re.search(r'[0-9!)uπφeE]\s*u\s*$', example_value[:cursor_index]))) and not re.search(r'div$', exampled_value(example)) else ''}{arg}')
 
 
 def set_window_theme_border(window, is_dark_theme):
@@ -2620,11 +2622,17 @@ def manage_key_event(key, just_from_added_win=False):
                                 cursor_index += cursor_index_shift
                                 break
                             elif indx == 0:
-                                cursor_index_shift = (last_indx_of_part - indx)
-                                cursor_index -= cursor_index_shift
-                                example_value = insert_in_example(example_value, 'log' + (end_scope_count - start_scope_count) * start_scope)
-                                cursor_index += cursor_index_shift
-                                break
+                                temp_stack = ''
+                                for indx2 in range(last_indx_of_part - 1, -1, -1):
+                                    if (c := example_value[indx2]) in ('u', ')'):
+                                        temp_stack += c
+                                    elif example_value[indx2] + temp_stack[-1:] in ('()', 'Uu'):
+                                        temp_stack = temp_stack[:-1]
+                                if re.fullmatch(r'[)u]+', temp_stack):
+                                    cursor_index_shift = (last_indx_of_part - indx)
+                                    cursor_index -= cursor_index_shift
+                                    example_value = insert_in_example(example_value, 'log' + temp_stack.replace('u', 'U').replace(')', '('))
+                                    cursor_index += cursor_index_shift
                     else:
                         if a := re.search(fr'{num_construct_with_spaces}\s*$', example_value[:cursor_index]):
                             cursor_index_shift = len(a[0])
