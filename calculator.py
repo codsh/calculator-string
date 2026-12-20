@@ -259,10 +259,11 @@ def opening_animation():
     # ЧАСТЬ 1: Математическая модель и генерация галактики
     # ==========================================
     class GalaxyTopology:
-        def __init__(self, scale, cx, cy):
+        def __init__(self, scale, cx, cy, logo_half_len=95.0):
             self.scale = scale
             self.cx = cx
             self.cy = cy
+            self.logo_half_len = logo_half_len
             self.bar_angle = math.radians(-30)
             self.galaxy_branches = []
             self.galaxy_stars = []
@@ -271,74 +272,177 @@ def opening_animation():
             self.back_rings = []
             self.front_rings = []
             self.bottom_rings = []
+            self.lane_count = 12
 
         def get_gradient_color(self, t):
-            if t < 0.12: return "#F0F8FF"
-            if t < 0.35: return f"#{int(240 - 40*t/0.35):02x}{int(248 - 65*t/0.35):02x}ff"
-            if t < 0.70: p = (t - 0.35) / 0.35; return f"#{int(190 - 150*p):02x}{int(212 - 140*p):02x}ff"
-            return f"#{int(40 - 40*((t - 0.70)/0.30)):02x}{int(72 - 60*((t - 0.70)/0.30)):02x}{int(255 - 180*((t - 0.70)/0.30)):02x}"
+            if t < 0.12:
+                return "#F0F8FF"
+            if t < 0.35:
+                return f"#{int(240 - 40*t/0.35):02x}{int(248 - 65*t/0.35):02x}ff"
+            if t < 0.70:
+                p = (t - 0.35) / 0.35
+                return f"#{int(190 - 150*p):02x}{int(212 - 140*p):02x}ff"
+            return (
+                f"#{int(40 - 40*((t - 0.70)/0.30)):02x}"
+                f"{int(72 - 60*((t - 0.70)/0.30)):02x}"
+                f"{int(255 - 180*((t - 0.70)/0.30)):02x}"
+            )
 
         def build(self, canvas, logo_r, bar_offset):
             pool = ["#FFFFFF"] * 12 + ["#FFD54F"] * 5 + ["#64B5F6"] * 3
             max_bg_dist = 280 * self.scale
-            
+
             for _ in range(200):
-                ang, dist, col = random.uniform(0, 2*math.pi), random.uniform(0, max_bg_dist), random.choice(pool)
+                ang, dist, col = (
+                    random.uniform(0, 2 * math.pi),
+                    random.uniform(0, max_bg_dist),
+                    random.choice(pool),
+                )
                 x, y = self.cx + dist * math.cos(ang), self.cy + dist * math.sin(ang)
                 self.sky_stars.append({
-                    "id": canvas.create_oval(x, y, x + 2, y + 2, fill=col, outline=""), 
-                    "blink_speed": random.uniform(0.05, 0.12), "blink_phase": random.uniform(0, 10), "base_color": col
+                    "id": canvas.create_oval(x, y, x + 2, y + 2, fill=col, outline=""),
+                    "blink_speed": random.uniform(0.05, 0.12),
+                    "blink_phase": random.uniform(0, 10),
+                    "base_color": col,
                 })
-                
+
             for i in range(140):
                 arm_phase, is_milk, segments = (i * 2 * math.pi) / 140, (i % 4 == 0), []
+                seg_colors = []
                 for j in range(40):
                     t_seg = j / 40
-                    color = "#F0F8FF" if is_milk and t_seg < 0.35 else (f"#{int(240 - 35*(t_seg/0.7)):02x}{int(248 - 50*(t_seg/0.7)):02x}ff" if is_milk else self.get_gradient_color(t_seg))
-                    w_max, w_min = (6.0 * self.scale, 2.5 * self.scale) if is_milk else (4.5 * self.scale, 1.5 * self.scale)
-                    width_val = max(w_min, w_max * (1.0 - t_seg * (0.5 if is_milk else 0.7)))
-                    segments.append(canvas.create_line(0, 0, 0, 0, fill=color, width=width_val, capstyle="round"))
-                    
-                branch_data = {"segments": segments, "phase": arm_phase, "r_max": (195 + (i % 3) * 12) * self.scale, "is_milk": is_milk}
+                    color = (
+                        "#F0F8FF"
+                        if is_milk and t_seg < 0.35
+                        else (
+                            f"#{int(240 - 35*(t_seg/0.7)):02x}"
+                            f"{int(248 - 50*(t_seg/0.7)):02x}ff"
+                            if is_milk
+                            else self.get_gradient_color(t_seg)
+                        )
+                    )
+                    seg_colors.append(color)
+                    w_max, w_min = (
+                        (6.0 * self.scale, 2.5 * self.scale)
+                        if is_milk
+                        else (4.5 * self.scale, 1.5 * self.scale)
+                    )
+                    width_val = max(
+                        w_min, w_max * (1.0 - t_seg * (0.5 if is_milk else 0.7))
+                    )
+                    segments.append(
+                        canvas.create_line(
+                            0, 0, 0, 0, fill=color, width=width_val, capstyle="round"
+                        )
+                    )
+
+                lane_slot = i % self.lane_count
+                branch_data = {
+                    "segments": segments,
+                    "seg_colors": seg_colors,
+                    "phase": arm_phase,
+                    "lane_slot": lane_slot,
+                    "r_max": (195 + (i % 3) * 12) * self.scale,
+                    "is_milk": is_milk,
+                }
                 self.galaxy_branches.append(branch_data)
                 for _ in range(16 if is_milk else 5):
                     t_star = random.uniform(0.01, 1.0)
+                    base_star_col = (
+                        random.choice(pool)
+                        if (is_milk or random.random() > 0.4)
+                        else self.get_gradient_color(t_star)
+                    )
                     self.galaxy_stars.append({
-                        "id": canvas.create_oval(0, 0, 0, 0, fill=random.choice(pool) if (is_milk or random.random() > 0.4) else self.get_gradient_color(t_star), outline=""), 
-                        "branch": branch_data, "t": t_star, "size": random.choice([1, 2, 2]) * self.scale
+                        "id": canvas.create_oval(0, 0, 0, 0, fill=base_star_col, outline=""),
+                        "base_color": base_star_col,
+                        "branch": branch_data,
+                        "t": t_star,
+                        "size": random.choice([1, 2, 2]) * self.scale,
                     })
-            
-            cols = ["#1f0700", "#381001", "#541902", "#732403", "#913004", "#b03e05", "#cf4d06", "#ed5e08", "#ff7311", "#ff8624", "#ff9b3b", "#ffb154", "#ffc670", "#ffd98c", "#ffe9a6", "#fff4c2", "#fffada", "#ffffff"]
+
+            cols = [
+                "#1f0700", "#381001", "#541902", "#732403", "#913004", "#b03e05",
+                "#cf4d06", "#ed5e08", "#ff7311", "#ff8624", "#ff9b3b", "#ffb154",
+                "#ffc670", "#ffd98c", "#ffe9a6", "#fff4c2", "#fffada", "#ffffff",
+            ]
             for idx in range(70):
-                thick_cfg = {"fill": cols[min(idx // 4, 17)], "width": max(0.25 * self.scale, (1.3 - idx * 0.015) * self.scale), "capstyle": "round", "state": "hidden"}
-                front_cfg = {"fill": cols[min(idx // 4, 17)], "width": max(1.5 * self.scale, (6.0 - idx * 0.07) * self.scale), "capstyle": "round", "state": "hidden"}
-                
-                r_outer = (95 + idx * 0.6) * self.scale
-                r_front = (68 + idx * 0.4) * self.scale
-                
-                self.back_rings.append({"id": canvas.create_line(0, 0, 0, 0, **thick_cfg), "base_r": r_outer})
-                self.bottom_rings.append({"id": canvas.create_line(0, 0, 0, 0, **thick_cfg), "base_r": r_outer})
-                self.front_rings.append({"id": canvas.create_line(0, 0, 0, 0, **front_cfg), "base_r": r_front})
+                thick_cfg = {
+                    "fill": cols[min(idx // 4, 17)],
+                    "width": max(0.25 * self.scale, (1.3 - idx * 0.015) * self.scale),
+                    "capstyle": "round",
+                    "state": "hidden",
+                }
+                front_cfg = {
+                    "fill": cols[min(idx // 4, 17)],
+                    "width": max(1.5 * self.scale, (6.0 - idx * 0.07) * self.scale),
+                    "capstyle": "round",
+                    "state": "hidden",
+                }
+
+                r_outer = (102 + idx * 0.65) * self.scale
+                r_front = (72 + idx * 0.45) * self.scale
+
+                self.back_rings.append({
+                    "id": canvas.create_line(0, 0, 0, 0, **thick_cfg),
+                    "base_r": r_outer,
+                })
+                self.bottom_rings.append({
+                    "id": canvas.create_line(0, 0, 0, 0, **thick_cfg),
+                    "base_r": r_outer,
+                })
+                self.front_rings.append({
+                    "id": canvas.create_line(0, 0, 0, 0, **front_cfg),
+                    "base_r": r_front,
+                })
 
             for _ in range(800):
                 ang, dist = random.uniform(0, 2 * math.pi), random.uniform(0, 1.0) ** 1.6
+                base_pt_col = (
+                    random.choice(["#FFFFFF", "#FFFDE7"])
+                    if dist < 0.35
+                    else random.choice(["#FFF9C4", "#FFF59D"])
+                )
                 self.core_particles.append({
-                    "id": canvas.create_oval(0, 0, 0, 0, fill=random.choice(["#FFFFFF", "#FFFDE7"]) if dist < 0.35 else random.choice(["#FFF9C4", "#FFF59D"]), outline=""), 
-                    "local_x": 45 * self.scale * dist * math.cos(ang), "local_y": 18 * self.scale * dist * math.sin(ang), 
-                    "branch": random.choice(self.galaxy_branches), "t_factor": dist * 0.15
+                    "id": canvas.create_oval(0, 0, 0, 0, fill=base_pt_col, outline=""),
+                    "base_color": base_pt_col,
+                    "local_x": 45 * self.scale * dist * math.cos(ang),
+                    "local_y": 18 * self.scale * dist * math.sin(ang),
+                    "branch": random.choice(self.galaxy_branches),
+                    "t_factor": dist * 0.15,
                 })
 
-        def sample_spiral_path(self, t, branch, progress, frame, logo_r, bar_offset):
+        def sample_spiral_path(self, t, branch, progress, frame, horizon_r=0.0):
             r_space = t * branch["r_max"]
-            angle_vortex = self.bar_angle + branch["phase"] + 6.8 * (t ** 0.5) + (frame * 0.10) + ((35 * self.scale) / (r_space + 12 * self.scale)) * progress
-            if branch["phase"] < math.pi / 2 or (math.pi <= branch["phase"] < 3 * math.pi / 2):
-                tx = self.cx - 100 * self.scale + t * 200 * self.scale
-                ty = self.cy - bar_offset if branch["phase"] < math.pi else self.cy + bar_offset
-            else:
-                tx = self.cx + logo_r * math.cos(self.bar_angle + branch["phase"] + t * 2 * math.pi)
-                ty = self.cy + logo_r * math.sin(self.bar_angle + branch["phase"] + t * 2 * math.pi)
-            sp = progress * progress * (3.0 - 2.0 * progress)
-            return (1.0 - sp) * (self.cx + r_space * math.cos(angle_vortex)) + sp * tx, (1.0 - sp) * (self.cy + r_space * math.sin(angle_vortex)) + sp * ty
+            base_angle = self.bar_angle + branch["phase"] + 6.8 * (t ** 0.5)
+
+            orbit_u = max(0.0, min(1.0, (progress - 0.02) / 0.24))
+            orbit_s = orbit_u * orbit_u * (3.0 - 2.0 * orbit_u)
+            eat = max(0.0, (progress - 0.12) / 0.44)
+            eat_s = eat * eat * (3.0 - 2.0 * eat)
+            eat_curve = eat_s ** 1.55
+
+            shrink = min(0.90, orbit_s * 0.22 + eat_curve * 0.74)
+            pull_r = max(horizon_r * 0.45, r_space * (1.0 - shrink))
+
+            # Не крутим рукава, когда они уже вплотную к зоне колец чёрной дыры
+            ring_zone = max(1.0, horizon_r * 1.15)
+            contact_ratio = max(
+                0.0,
+                min(
+                    1.0,
+                    (pull_r - horizon_r * 0.45)
+                    / max(1.0, ring_zone - horizon_r * 0.45),
+                ),
+            )
+            contact_damp = contact_ratio * contact_ratio * (3.0 - 2.0 * contact_ratio)
+
+            swallow_spin = (orbit_s * 1.1 + eat_curve * 3.1) / (0.45 + t * 1.1)
+            angle_vortex = (
+                base_angle
+                + (frame * 0.10 + orbit_s * 1.35 + swallow_spin * 0.55) * contact_damp
+            )
+            return self.cx + pull_r * math.cos(angle_vortex), self.cy + pull_r * math.sin(angle_vortex)
 
     # ==========================================
     # ЧАСТЬ 2: Адаптивное окно и гравитационные кольца
@@ -348,218 +452,330 @@ def opening_animation():
             self.root = root
             root.wm_attributes("-transparentcolor", "#00FF00", "-topmost", True)
             root.overrideredirect(True)
-            
+
             sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
             self.base_size = min(sw, sh) // 4
-            
+
             x_pos = (sw - self.base_size) // 2
             y_pos = (sh - self.base_size) // 2
             root.geometry(f"{self.base_size}x{self.base_size}+{x_pos}+{y_pos}")
-            
-            self.canvas = Canvas(root, width=self.base_size, height=self.base_size, bg="#00FF00", highlightthickness=0)
+
+            self.canvas = Canvas(
+                root,
+                width=self.base_size,
+                height=self.base_size,
+                bg="#00FF00",
+                highlightthickness=0,
+            )
             self.canvas.pack()
-            
+
             self.scale = self.base_size / 600.0
             self.cx = self.cy = self.base_size // 2
             self.frame = 0
-            
-            self.logo_r = 185 * self.scale
-            self.bar_offset = 48 * self.scale
-            
-            self.topo = GalaxyTopology(self.scale, self.cx, self.cy)
+
+            logo_size_k = 0.95
+            logo_thick_k = 0.90
+            self.logo_r = 185 * logo_size_k * self.scale
+            self.bar_offset = 48 * logo_size_k * self.scale
+            self.logo_half_len = 100 * logo_size_k
+            self.ring_width = 12 * logo_thick_k * self.scale
+            self.bar_width = 44 * logo_thick_k * self.scale
+
+            self.topo = GalaxyTopology(self.scale, self.cx, self.cy, logo_half_len=self.logo_half_len)
             self.topo.build(self.canvas, self.logo_r, self.bar_offset)
-            
+
             self.shadow_id = self.canvas.create_oval(0, 0, 0, 0, fill="#000000", outline="", state="hidden")
-            self.logo_circle = self.canvas.create_oval(0, 0, 0, 0, outline="#F0F8FF", width=12 * self.scale, state="hidden")
-            self.logo_bar1 = self.canvas.create_line(0, 0, 0, 0, fill="#F0F8FF", width=44 * self.scale, capstyle="round", state="hidden")
-            self.logo_bar2 = self.canvas.create_line(0, 0, 0, 0, fill="#F0F8FF", width=44 * self.scale, capstyle="round", state="hidden")
-            
+            self.logo_circle = self.canvas.create_oval(0, 0, 0, 0, outline="#F2F4F8", width=self.ring_width, state="hidden")
+            self.logo_bar1 = self.canvas.create_line(0, 0, 0, 0, fill="#F2F4F8", width=self.bar_width, capstyle="round", state="hidden")
+            self.logo_bar2 = self.canvas.create_line(0, 0, 0, 0, fill="#F2F4F8", width=self.bar_width, capstyle="round", state="hidden")
+
             self.flare_elements = []
+            self.nova_shards = []
             self.flare_frame = 0
-            self.flare_triggered = False  # Контроль однократного запуска вспышки
-            
+            self.flare_triggered = False
+            self.logo_settled = False
+
             self.animate()
 
-        def draw_lensed_rings(self, rings, wave, dy, mode):
+        def draw_lensed_rings(self, rings, wave, dy, mode, zoom_x=1.52):
             for ring in rings:
                 self.canvas.itemconfigure(ring["id"], state="normal")
                 r, pts = ring["base_r"] * wave, []
                 for step in range(41):
                     ang = -math.pi + (step / 40) * 2 * math.pi
                     cos_val, sin_val = math.cos(ang), math.sin(ang)
-                    is_behind = (sin_val < 0)
-                    
-                    zoom_x = 1.45
+                    is_behind = sin_val < 0
+
                     target_x = self.cx + r * cos_val * zoom_x
-                    
                     tight_pinch = sin_val * sin_val
                     round_dome = math.pow(abs(sin_val), 1.85) * tight_pinch
-                    
-                    if mode == "back" and is_behind:
-                        pts.extend([target_x, self.cy - abs(r * 0.75 * round_dome) * dy])
-                    elif mode == "bottom" and is_behind:
-                        pts.extend([target_x, self.cy + abs(r * 0.75 * round_dome) * dy])
-                    elif mode == "front" and not is_behind:
-                        pts.extend([target_x, self.cy + abs(r * 0.25 * round_dome) * dy])
-                if len(pts) >= 4: self.canvas.coords(ring["id"], *pts)
 
-    # ==========================================
-    # ЧАСТЬ 3: Реалистичная вспышка звезды и основной цикл
-    # ==========================================
+                    if mode == "back" and is_behind:
+                        pts.extend([target_x, self.cy - abs(r * 0.78 * round_dome) * dy])
+                    elif mode == "bottom" and is_behind:
+                        pts.extend([target_x, self.cy + abs(r * 0.78 * round_dome) * dy])
+                    elif mode == "front" and not is_behind:
+                        pts.extend([target_x, self.cy + abs(r * 0.27 * round_dome) * dy])
+                if len(pts) >= 4:
+                    self.canvas.coords(ring["id"], *pts)
+
+        def _init_nova_shards(self):
+            self.nova_shards.clear()
+            half_len = self.logo_half_len * self.scale
+            for i in range(48):
+                ang = (2 * math.pi * i) / 48
+                if i % 4 == 0:
+                    tx = self.cx + random.uniform(-half_len, half_len)
+                    ty = self.cy - self.bar_offset
+                elif i % 4 == 1:
+                    tx = self.cx + random.uniform(-half_len, half_len)
+                    ty = self.cy + self.bar_offset
+                else:
+                    tx = self.cx + self.logo_r * math.cos(ang)
+                    ty = self.cy + self.logo_r * math.sin(ang)
+                burst_ang = ang + random.uniform(-0.25, 0.25)
+                burst_r = self.logo_r * random.uniform(1.15, 1.55)
+                bx = self.cx + burst_r * math.cos(burst_ang)
+                by = self.cy + burst_r * math.sin(burst_ang)
+                self.nova_shards.append((bx, by, tx, ty))
+
+        def _hide_galaxy(self):
+            for b in self.topo.galaxy_branches:
+                for s in b["segments"]:
+                    self.canvas.itemconfigure(s, state="hidden")
+            for s in self.topo.galaxy_stars:
+                self.canvas.itemconfigure(s["id"], state="hidden")
+            for pt in self.topo.core_particles:
+                self.canvas.itemconfigure(pt["id"], state="hidden")
+
+        # ==========================================
+        # ЧАСТЬ 3: Вспышка сверхновой и сборка логотипа
+        # ==========================================
         def trigger_star_flare(self):
             for item in self.flare_elements:
                 self.canvas.delete(item)
             self.flare_elements.clear()
 
+            if not self.nova_shards:
+                self._init_nova_shards()
+
             self.flare_frame += 1
-            max_flare_frames = 12  
-            
+            max_flare_frames = 14
+
             if self.flare_frame <= max_flare_frames:
-                intensity = (max_flare_frames - self.flare_frame) / max_flare_frames
-                
-                # Фотометрическое ядро (наслоение мягких дисков свечения)
+                t_norm = self.flare_frame / max_flare_frames
+                intensity = max(0.0, 1.0 - (t_norm ** 1.25))
+
+                # 1. Расширяющаяся ударная волна сверхновой
+                shock_r = self.logo_r * (0.2 + 1.35 * (t_norm ** 0.62))
+                shock_w = max(0.8, 5.5 * self.scale * intensity)
+                shock_id = self.canvas.create_oval(
+                    self.cx - shock_r, self.cy - shock_r,
+                    self.cx + shock_r, self.cy + shock_r,
+                    outline="#E6F0FF", width=shock_w,
+                )
+                self.flare_elements.append(shock_id)
+
+                # 2. Ослепляющее ядро + ореол
                 steps = 5
                 for s in range(steps):
-                    r_core = (50 * self.scale * intensity) * ((s + 1) / steps)
-                    c_val = int(210 + 45 * (s / steps))
-                    glow_color = f"#{c_val:02x}{int(c_val*0.95):02x}{int(c_val*0.95):02x}" if s > 2 else "#FFFFFF"
-                    core_id = self.canvas.create_oval(self.cx - r_core, self.cy - r_core, self.cx + r_core, self.cy + r_core, fill=glow_color, outline="")
+                    r_core = (62 * self.scale * (0.35 + 0.9 * intensity)) * ((s + 1) / steps)
+                    c_val = int(215 + 40 * (s / steps))
+                    glow_color = f"#{c_val:02x}{c_val:02x}{min(255, c_val + 4):02x}" if s > 2 else "#FFFFFF"
+                    core_id = self.canvas.create_oval(
+                        self.cx - r_core, self.cy - r_core,
+                        self.cx + r_core, self.cy + r_core,
+                        fill=glow_color, outline="",
+                    )
                     self.flare_elements.append(core_id)
 
-                # Формирование дифракционных лучей звезды (плавные вытянутые конусы)
-                ray_length = 240 * self.scale * math.pow(intensity, 1.4)
-                ray_thickness = 7 * self.scale * intensity
-                ray_color = f"#{int(220*intensity):02x}{int(235*intensity):02x}ff"
-                
+                # 3. Дифракционные лучи сверхновой
+                ray_length = 290 * self.scale * (0.35 + 0.85 * intensity)
+                ray_thickness = max(1.0, 8.5 * self.scale * intensity)
+                v_val = max(0, min(255, int(250 * max(0.2, intensity))))
+                ray_color = f"#{v_val:02x}{v_val:02x}{min(255, v_val + 5):02x}"
+
                 h_ray = self.canvas.create_polygon(
                     self.cx - ray_length, self.cy,
                     self.cx, self.cy - ray_thickness,
                     self.cx + ray_length, self.cy,
                     self.cx, self.cy + ray_thickness,
-                    fill=ray_color, outline=""
+                    fill=ray_color, outline="",
                 )
                 v_ray = self.canvas.create_polygon(
                     self.cx, self.cy - ray_length,
                     self.cx - ray_thickness, self.cy,
                     self.cx, self.cy + ray_length,
                     self.cx + ray_thickness, self.cy,
-                    fill=ray_color, outline=""
+                    fill=ray_color, outline="",
                 )
                 self.flare_elements.extend([h_ray, v_ray])
-                
-                # Поднимаем вспышку на передний план над всеми элементами
+
+                # 4. Искры сверхновой стягиваются в контур логотипа (без рукавов)
+                gather = max(0.0, (t_norm - 0.22) / 0.78)
+                gather_s = gather * gather * (3.0 - 2.0 * gather)
+                for bx, by, tx, ty in self.nova_shards:
+                    px = bx + (tx - bx) * gather_s
+                    py = by + (ty - by) * gather_s
+                    rad = max(1.2, (3.2 * (1.0 - 0.55 * gather_s)) * self.scale)
+                    shard_id = self.canvas.create_oval(
+                        px - rad, py - rad, px + rad, py + rad,
+                        fill="#F2F4F8", outline="",
+                    )
+                    self.flare_elements.append(shard_id)
+
+                # Проявление самого логотипа из центра вспышки
+                if t_norm >= 0.48:
+                    k_pop = 1.04 - 0.04 * ((t_norm - 0.48) / 0.52)
+                    for el in (self.logo_circle, self.logo_bar1, self.logo_bar2):
+                        self.canvas.itemconfigure(el, state="normal")
+                    self._set_logo_coords(k=k_pop)
+
                 for item in self.flare_elements:
                     self.canvas.tag_raise(item)
-                    
-                self.root.after(55, self.trigger_star_flare)
+
+                self.root.after(45, self.trigger_star_flare)
+
+        def _set_logo_coords(self, k=1.0):
+            half_len = self.logo_half_len * self.scale * k
+            r = self.logo_r * k
+            bar_y = self.bar_offset * k
+            self.canvas.coords(self.logo_circle, self.cx - r, self.cy - r, self.cx + r, self.cy + r)
+            self.canvas.coords(self.logo_bar1, self.cx - half_len, self.cy - bar_y, self.cx + half_len, self.cy - bar_y)
+            self.canvas.coords(self.logo_bar2, self.cx - half_len, self.cy + bar_y, self.cx + half_len, self.cy + bar_y)
 
         def animate(self):
             self.frame += 1
-            dt = 4.5
+            dt = 2.05
             virtual_frame = self.frame * dt
-            
-            start_frame = 5
-            transform_duration = 10
-            
+
+            start_frame = 6
+            transform_duration = 34
             progress = 0.0 if self.frame <= start_frame else min(1.0, (self.frame - start_frame) / transform_duration)
-            
+
             for star in self.topo.sky_stars:
-                if progress >= 0.3: self.canvas.itemconfigure(star["id"], state="hidden")
-                else: self.canvas.itemconfigure(star["id"], fill="#00FF00" if ((math.sin(virtual_frame * star["blink_speed"] + star["blink_phase"]) + 1) / 2) < 0.08 else star["base_color"])
-            
-            # ТОЧНЫЙ ТАЙМИНГ: Черная дыра активна строго в диапазоне 0.10 < progress < 0.75
-            in_black_hole = (0.10 < progress < 0.75)
-            
-            for b in self.topo.galaxy_branches:
-                for i in range(39):
-                    x1, y1 = self.topo.sample_spiral_path(i / 40, b, progress, virtual_frame, self.logo_r, self.bar_offset)
-                    x2, y2 = self.topo.sample_spiral_path((i + 1) / 40, b, progress, virtual_frame, self.logo_r, self.bar_offset)
-                    self.canvas.coords(b["segments"][i], x1, y1, x2, y2)
-                    orig_w = max(2.5 * self.scale, (6.0 * self.scale if b["is_milk"] else 4.5 * self.scale) * (1.0 - (i / 40) * (0.5 if b["is_milk"] else 0.7)))
-                    target_w = (44 * self.scale) if (b["phase"] < math.pi / 2 or (math.pi <= b["phase"] < 3 * math.pi / 2)) else (12 * self.scale)
-                    self.canvas.itemconfigure(b["segments"][i], width=orig_w + (target_w - orig_w) * progress)
-                    if progress > 0.0: self.canvas.itemconfigure(b["segments"][i], fill="#F0F8FF")
-                    
-            for star in self.topo.galaxy_stars:
-                if in_black_hole and star["t"] < 0.22:
-                    self.canvas.coords(star["id"], -10, -10, -10, -10)
-                    continue
-                sx, sy = self.topo.sample_spiral_path(star["t"], star["branch"], progress, virtual_frame, self.logo_r, self.bar_offset)
-                if progress > 0.2: self.canvas.itemconfigure(star["id"], fill="#F0F8FF")
-                self.canvas.coords(star["id"], sx, sy, sx + star["size"], sy + star["size"])
-            
-            cos_a, sin_a = math.cos(virtual_frame * 0.12), math.sin(virtual_frame * 0.12)
-            for pt in self.topo.core_particles:
-                if progress == 0.0:
-                    bx, by = self.cx + (pt["local_x"] * cos_a - pt["local_y"] * sin_a), self.cy + (pt["local_x"] * sin_a + pt["local_y"] * cos_a)
+                if progress >= 0.34:
+                    self.canvas.itemconfigure(star["id"], state="hidden")
                 else:
-                    if in_black_hole and pt["t_factor"] < 0.22:
-                        self.canvas.coords(pt["id"], -10, -10, -10, -10)
-                        continue
-                    bx, by = self.topo.sample_spiral_path(pt["t_factor"], pt["branch"], progress, virtual_frame, self.logo_r, self.bar_offset)
-                    bx = bx + (pt["local_x"] * cos_a - pt["local_y"] * sin_a) * (1.0 - progress)
-                    by = by + (pt["local_x"] * sin_a + pt["local_y"] * cos_a) * (1.0 - progress)
-                    self.canvas.itemconfigure(pt["id"], fill="#F0F8FF")
-                self.canvas.coords(pt["id"], bx, by, bx + 2, by + 2)
-            
+                    blink = ((math.sin(virtual_frame * star["blink_speed"] + star["blink_phase"]) + 1) / 2) < 0.08
+                    self.canvas.itemconfigure(star["id"], fill="#00FF00" if blink else star["base_color"])
+
+            bh_start, bh_end = 0.08, 0.74
+            in_black_hole = bh_start < progress < bh_end
+            ring_zoom_x = 1.52
             if in_black_hole:
-                wave = math.pow(math.sin(((progress - 0.10) / 0.65) * math.pi), 0.5) * (1.0 + 0.15 * progress)
+                bh_u = (progress - bh_start) / (bh_end - bh_start)
+                rise = min(1.0, bh_u / 0.22)
+                fall = min(1.0, (1.0 - bh_u) / 0.30)
+                rise_s = rise * rise * (3.0 - 2.0 * rise)
+                fall_s = (fall * fall * (3.0 - 2.0 * fall)) ** 2.2
+                bh_envelope = rise_s * fall_s
+                wave = bh_envelope * 1.18
+                sh_size = 62 * self.scale * wave
+
+                fade_x = max(0.0, min(1.0, (bh_u - 0.45) / 0.55))
+                fade_x_s = fade_x * fade_x * (3.0 - 2.0 * fade_x)
+                ring_zoom_x = 1.52 - 0.52 * fade_x_s
+            else:
+                wave = 0.0
+                sh_size = 0.0
+
+            if progress >= 0.72 and not self.flare_triggered:
+                self.flare_triggered = True
+                self.canvas.itemconfigure(self.shadow_id, state="hidden")
+                self._hide_galaxy()
+                self.trigger_star_flare()
+
+            if not self.flare_triggered:
+                for b in self.topo.galaxy_branches:
+                    for i in range(39):
+                        t_seg = i / 40
+                        x1, y1 = self.topo.sample_spiral_path(t_seg, b, progress, virtual_frame, sh_size)
+                        x2, y2 = self.topo.sample_spiral_path((i + 1) / 40, b, progress, virtual_frame, sh_size)
+                        self.canvas.itemconfigure(b["segments"][i], state="normal")
+                        self.canvas.coords(b["segments"][i], x1, y1, x2, y2)
+
+                show_sparkles = progress < 0.62
+                for star in self.topo.galaxy_stars:
+                    if not show_sparkles:
+                        self.canvas.itemconfigure(star["id"], state="hidden")
+                        continue
+                    self.canvas.itemconfigure(star["id"], state="normal")
+                    sx, sy = self.topo.sample_spiral_path(star["t"], star["branch"], progress, virtual_frame, sh_size)
+                    self.canvas.coords(star["id"], sx, sy, sx + star["size"], sy + star["size"])
+
+                cos_a, sin_a = math.cos(virtual_frame * 0.12), math.sin(virtual_frame * 0.12)
+                for pt in self.topo.core_particles:
+                    if not show_sparkles:
+                        self.canvas.itemconfigure(pt["id"], state="hidden")
+                        continue
+                    self.canvas.itemconfigure(pt["id"], state="normal")
+                    if progress == 0.0:
+                        bx = self.cx + (pt["local_x"] * cos_a - pt["local_y"] * sin_a)
+                        by = self.cy + (pt["local_x"] * sin_a + pt["local_y"] * cos_a)
+                    else:
+                        bx, by = self.topo.sample_spiral_path(pt["t_factor"], pt["branch"], progress, virtual_frame, sh_size)
+                        bx += (pt["local_x"] * cos_a - pt["local_y"] * sin_a) * 0.35
+                        by += (pt["local_x"] * sin_a + pt["local_y"] * cos_a) * 0.35
+                    self.canvas.coords(pt["id"], bx, by, bx + 2, by + 2)
+
+            if in_black_hole and wave > 0.03 and sh_size > 1.0:
                 dy = 1.0 + 0.15 * math.sin(virtual_frame * 0.3)
-                
-                self.draw_lensed_rings(self.topo.back_rings, wave, dy, "back")
-                self.draw_lensed_rings(self.topo.bottom_rings, wave, dy, "bottom")
+                self.draw_lensed_rings(self.topo.back_rings, wave, dy, "back", zoom_x=ring_zoom_x)
+                self.draw_lensed_rings(self.topo.bottom_rings, wave, dy, "bottom", zoom_x=ring_zoom_x)
                 self.canvas.itemconfigure(self.shadow_id, state="normal")
-                sh_size = 66 * self.scale * (wave / (1.0 + 0.15 * progress))
                 self.canvas.coords(self.shadow_id, self.cx - sh_size, self.cy - sh_size, self.cx + sh_size, self.cy + sh_size)
                 self.canvas.tag_raise(self.shadow_id)
-                self.draw_lensed_rings(self.topo.front_rings, wave, dy, "front")
+                self.draw_lensed_rings(self.topo.front_rings, wave, dy, "front", zoom_x=ring_zoom_x)
                 for ring in self.topo.front_rings:
                     self.canvas.tag_raise(ring["id"])
             else:
-                # МГНОВЕННЫЙ СХЛОП: Как только progress преодолевает 0.75, черная дыра удаляется,
-                # и звезда вспыхивает РОВНО в этот же кадр, закрывая собой ядро.
                 self.canvas.itemconfigure(self.shadow_id, state="hidden")
-                for r in self.topo.back_rings + self.topo.front_rings + self.topo.bottom_rings: 
+                for r in self.topo.back_rings + self.topo.front_rings + self.topo.bottom_rings:
                     self.canvas.itemconfigure(r["id"], state="hidden")
-                
-                if progress >= 0.75 and not self.flare_triggered:
-                    self.flare_triggered = True
-                    self.canvas.delete(self.shadow_id)
-                    self.trigger_star_flare()
-                
-            if progress == 1.0:
-                for el in [self.logo_circle, self.logo_bar1, self.logo_bar2]: self.canvas.itemconfigure(el, state="normal")
-                self.canvas.coords(self.logo_circle, self.cx - self.logo_r, self.cy - self.logo_r, self.cx + self.logo_r, self.cy + self.logo_r)
-                self.canvas.coords(self.logo_bar1, self.cx - 100 * self.scale, self.cy - self.bar_offset, self.cx + 100 * self.scale, self.cy - self.bar_offset)
-                self.canvas.coords(self.logo_bar2, self.cx - 100 * self.scale, self.cy + self.bar_offset, self.cx + 100 * self.scale, self.cy + self.bar_offset)
-                for b in self.topo.galaxy_branches:
-                    for s in b["segments"]: self.canvas.itemconfigure(s, state="hidden")
-                for s in self.topo.galaxy_stars: self.canvas.itemconfigure(s["id"], state="hidden")
-                for pt in self.topo.core_particles: self.canvas.itemconfigure(pt["id"], state="hidden")
-                
-                # Ожидание перед закрытием перенесено в окончание анимации вспышки
-                self.root.after(600, lambda: self.blink_logo(step=0))
+
+            if progress == 1.0 and not self.logo_settled:
+                self.logo_settled = True
+                logo_els = [self.logo_circle, self.logo_bar1, self.logo_bar2]
+                for el in logo_els:
+                    self.canvas.itemconfigure(el, state="normal")
+                self._set_logo_coords(k=1.025)
+
+                def _settle_logo():
+                    for item in self.flare_elements:
+                        self.canvas.delete(item)
+                    self.flare_elements.clear()
+                    self._set_logo_coords(k=1.0)
+                    for el in logo_els:
+                        self.canvas.tag_raise(el)
+                    self.blink_logo(step=0)
+
+                self.root.after(120, lambda: self._set_logo_coords(k=1.008))
+                self.root.after(280, _settle_logo)
                 return
 
-            if progress < 1.0: self.root.after(180, self.animate)
+            if progress < 1.0:
+                self.root.after(85, self.animate)
 
         def blink_logo(self, step):
             logo_elements = [self.logo_circle, self.logo_bar1, self.logo_bar2]
             if step == 0:
                 self.root.after(0, lambda: self.blink_logo(1))
             elif step == 1:
-                for el in logo_elements: self.canvas.itemconfigure(el, state="hidden")
+                for el in logo_elements:
+                    self.canvas.itemconfigure(el, state="hidden")
                 self.root.after(50, lambda: self.blink_logo(2))
             elif step == 2:
-                for el in logo_elements: self.canvas.itemconfigure(el, state="normal")
-                self.root.after(350, self.root.destroy)
+                for el in logo_elements:
+                    self.canvas.itemconfigure(el, state="normal")
+                self.root.after(650, self.root.destroy)
 
     root = Tk()
-    app = ElegantGalacticTransform(root)
+    ElegantGalacticTransform(root)
     root.mainloop()
 
 
-draw_animation = time.time() - recents['closing time'][-2] >= 60 * DAY
+draw_animation = time.time() - recents['closing time'][-2] >= 0# 60 * DAY  # animation condition
 if draw_animation:
     opening_animation()
 
