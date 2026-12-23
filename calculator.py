@@ -194,6 +194,7 @@ DAY = 60 * 60 * 24
 
 screen_width, screen_height = map(user32.GetSystemMetrics, (0, 1))
 
+
 # Получить высоту панели задач
 def get_taskbar_height():
     SPI_GETWORKAREA = 48
