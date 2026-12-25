@@ -1910,11 +1910,13 @@ close_label = Label(main_win, text='×', font=('Arial', HEIGHT // 3 - 1), padx=0
 close_label.place(x=WIDTH - HEIGHT // 3, y=1, width=HEIGHT // 3 - 1, height=HEIGHT // 3 - 1) 
 close_label.bind('<Enter>', lambda key: close_label.config(bg='red'))
 close_label.bind('<Leave>', lambda key: close_label.config(bg=result.cget('bg')))
+close_label.bind('<Motion>', lambda key: close_label.config(cursor='arrow'))
 
 hide_label = Label(main_win, text='−', font=('Arial', HEIGHT // 3 - 1), padx=0, pady=0, borderwidth=0, highlightthickness=0)
 hide_label.place(x=WIDTH - 2 * HEIGHT // 3 + 1, y=1, width=HEIGHT // 3 - 1, height=HEIGHT // 3 - 1) 
 hide_label.bind('<Enter>', lambda key: hide_label.config(bg=main_win['bg']))
 hide_label.bind('<Leave>', lambda key: hide_label.config(bg=result.cget('bg')))
+hide_label.bind('<Motion>', lambda key: hide_label.config(cursor='arrow'))
 
 change_size_of_everything(scale=settings['scale'])
 
