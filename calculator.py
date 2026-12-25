@@ -109,7 +109,10 @@ def get_text_length(text, entry):
 
 
 def setting_y(coord):
-    settings['y'] = coord
+    if 0 <= coord <= MAX_LOW_COORD:
+        settings['y'] = coord
+    else:
+        settings['y'] = (0, MAX_LOW_COORD)[coord > MAX_LOW_COORD]
     try:
         change_width_of_entry(entry_box.get(), entry_box, result)
     except NameError:
@@ -255,7 +258,7 @@ if recents['rounding info longer'] == 0:
     recents['rounding info longer'] = (time.time() - recents['closing time'][-1] > 28 * DAY) * 2
 
 
-def opening_animation():
+def opening_animation(duration_ms=400):
     root = Tk()
     root.wm_attributes("-transparentcolor", "#00FF00", "-topmost", True)
     root.overrideredirect(True)
@@ -269,33 +272,23 @@ def opening_animation():
 
     cx = cy = size / 2
     s = size / 600.0
-    rng = random.Random(29)
-
-    # Спираль в виде сходящихся точек (без сегментов-колбасок)
-    dots = [
-        (
-            rng.uniform(0, 2 * math.pi),
-            rng.uniform(35, 220) * s,
-            rng.uniform(1.1, 2.4) * s,
-            canvas.create_oval(0, 0, 0, 0, fill="#C5DCFF" if i % 3 else "#FFF2D6", outline=""),
-        )
-        for i in range(130)
-    ]
-
-    # Полярные джеты (вместо «бутерброда» аккреционного диска)
-    jet_n = canvas.create_line(cx, cy, cx, cy, fill="#FFE6B8", width=max(2, 6 * s), capstyle="round", state="hidden")
-    jet_s = canvas.create_line(cx, cy, cx, cy, fill="#9EC5FF", width=max(2, 6 * s), capstyle="round", state="hidden")
-    core = canvas.create_oval(cx, cy, cx, cy, fill="#000000", outline="#FFF4DC", width=max(1.2, 1.8 * s), state="hidden")
-
-    # Ударная полоса-вспышка перед логотипом
-    flash = canvas.create_line(cx, cy, cx, cy, fill="#FFFFFF", width=max(1.5, 3.5 * s), capstyle="round", state="hidden")
 
     logo_r = 125 * s
-    bar_y = 32 * s
+    bar_y = 33 * s
     half_len = 60 * s
-    circle = canvas.create_oval(cx - logo_r, cy - logo_r, cx + logo_r, cy + logo_r, outline="#F2F4F8", width=max(2, 11 * s), state="hidden")
-    bar1 = canvas.create_line(cx - half_len, cy - bar_y, cx + half_len, cy - bar_y, fill="#F2F4F8", width=max(4, 30 * s), capstyle="round", state="hidden")
-    bar2 = canvas.create_line(cx - half_len, cy + bar_y, cx + half_len, cy + bar_y, fill="#F2F4F8", width=max(4, 30 * s), capstyle="round", state="hidden")
+
+    canvas.create_oval(
+        cx - logo_r, cy - logo_r, cx + logo_r, cy + logo_r,
+        outline="#F2F4F8", width=max(2, 11 * s)
+    )
+    canvas.create_line(
+        cx - half_len, cy - bar_y, cx + half_len, cy - bar_y,
+        fill="#F2F4F8", width=max(4, 30 * s), capstyle="round"
+    )
+    canvas.create_line(
+        cx - half_len, cy + bar_y, cx + half_len, cy + bar_y,
+        fill="#F2F4F8", width=max(4, 30 * s), capstyle="round"
+    )
 
     closed = False
     timer_id = None
@@ -318,65 +311,7 @@ def opening_animation():
     root.bind("<Escape>", close)
     canvas.bind("<Button-1>", close)
 
-    total = 26
-
-    def step(frame=0):
-        nonlocal timer_id
-        if closed or not root.winfo_exists():
-            return
-
-        t = frame / total
-
-        # 1. Галактика закручивается и уходит в центр
-        if t < 0.58:
-            pull = max(0.04, 1.0 - (t / 0.58) ** 1.9)
-            for base, dist, rad, did in dots:
-                r = dist * pull
-                ang = base + t * 7.5 + (1.0 - pull) * 3.0
-                x = cx + r * math.cos(ang)
-                y = cy + r * math.sin(ang) * 0.52
-                canvas.itemconfigure(did, state="normal")
-                canvas.coords(did, x - rad, y - rad, x + rad, y + rad)
-        else:
-            for _, _, _, did in dots:
-                canvas.itemconfigure(did, state="hidden")
-
-        # 2. Коллапс в ядро + выброс джетов
-        if 0.24 <= t <= 0.68:
-            u = (t - 0.24) / 0.44
-            env = math.sin(math.pi * u)
-            rc = 42 * s * env
-            reach = 240 * s * (env ** 0.7)
-            canvas.itemconfigure(core, state="normal")
-            canvas.coords(core, cx - rc, cy - rc, cx + rc, cy + rc)
-            canvas.itemconfigure(jet_n, state="normal", width=max(1.5, 7 * s * env))
-            canvas.itemconfigure(jet_s, state="normal", width=max(1.5, 7 * s * env))
-            canvas.coords(jet_n, cx, cy, cx + reach * 0.35, cy - reach)
-            canvas.coords(jet_s, cx, cy, cx - reach * 0.35, cy + reach)
-        else:
-            canvas.itemconfigure(core, state="hidden")
-            canvas.itemconfigure(jet_n, state="hidden")
-            canvas.itemconfigure(jet_s, state="hidden")
-
-        # 3. Короткая вспышка-развёртка и фиксация логотипа
-        if 0.64 <= t < 0.88:
-            p = (t - 0.64) / 0.24
-            span = logo_r * 1.35 * math.sin(math.pi * p)
-            canvas.itemconfigure(flash, state="normal", width=max(1.0, (1.0 - p) * 6 * s))
-            canvas.coords(flash, cx - span, cy, cx + span, cy)
-        else:
-            canvas.itemconfigure(flash, state="hidden")
-
-        if t >= 0.78:
-            for el in (circle, bar1, bar2):
-                canvas.itemconfigure(el, state="normal")
-
-        if frame < total:
-            timer_id = root.after(22, lambda: step(frame + 1))
-        else:
-            timer_id = root.after(320, close)
-
-    step()
+    timer_id = root.after(duration_ms, close)
     root.mainloop()
 
 
@@ -1814,7 +1749,7 @@ def create_tape(tape_type='undo-redo', info_blit=''):
         tape_info_label = Label(tape, text=info_blit, font=('Arial', HEIGHT // 2), fg=entry_box.cget('fg'), bg=entry_box.cget('bg'))
         tape_info_label.place(x=0, y=0)
         resize_and_retheme_canvas_drawings()
-        tape.bind('<ButtonPress-1>', lambda event: None if not (a := ' – нажми меня, чтобы поменять местами аргументы логарифмов') in info_blit
+        tape.bind('<ButtonPress-1>', lambda event: None if not (a := ' – нажми меня или ctrl+tab, чтобы поменять местами аргументы логарифмов') in info_blit
                   else (entry_box.delete(0, END), entry_box.insert(END, info_blit.split(' – ')[0]), calculate_result(), _mouse_move_to(event.x_root, event.y_root + (-HEIGHT, HEIGHT)[settings['y'] - HEIGHT > 0]), destroy_tape()))
         tape.bind('<Motion>', set_tape_creation_time)
         tape.bind('<Shift-MouseWheel>', shift_info_for_more_comftable_reading)  # для удобного потягивания по тачпаду
@@ -1939,6 +1874,7 @@ main_win.overrideredirect(True) # Убрать заголовок окна
 
 def force_entry_copy(key):
     global indexes_of_selection
+    set_cursor_index(entry_box.index('insert'))
     main_win.after(150, lambda: main_win.event_generate('<apostrophe>'))  # минимальное значение в миллисекундах, чтобы прекратить выделение копируемого окна
     return 'break'
 
@@ -1951,17 +1887,15 @@ def force_result_copy_or_all(key):
 
 
 entry_box = Entry(main_win, font=('Arial', HEIGHT // 2), borderwidth=0, insertwidth=1, insertontime=700, insertofftime=500, exportselection=0)
-entry_box.config(bg='#000000')  # антиошибочнаяя защита
 entry_box.bind('<Double-Button-1>', force_entry_copy)
 entry_box.insert(END, recents['example before closing'])
 entry_box.icursor(recents['cursor before closing'])
-entry_box.focus_set()
+entry_box.focus_force()
 cursor_index = entry_box.index('insert')
 indexes_of_selection = None
 can_backspace = entry_box.index('insert') != 0
 
 result = Entry(main_win, font=('Arial', HEIGHT // 2), borderwidth=0, insertwidth=1, insertontime=700, insertofftime=500, exportselection=0)
-result.config(bg='#000000')  # антиошибочнаяя защита
 
 
 result.bind('<Double-Button-1>', force_result_copy_or_all)
@@ -1971,7 +1905,7 @@ example_value = entry_box.get()
 tape_creation_time = 10 ** 100
 tape = None
 create_added_win(None)
-
+entry_box.focus_force()
 close_label = Label(main_win, text='×', font=('Arial', HEIGHT // 3 - 1), padx=0, pady=0, borderwidth=0, highlightthickness=0)
 close_label.place(x=WIDTH - HEIGHT // 3, y=1, width=HEIGHT // 3 - 1, height=HEIGHT // 3 - 1) 
 close_label.bind('<Enter>', lambda key: close_label.config(bg='red'))
@@ -1985,6 +1919,8 @@ hide_label.bind('<Leave>', lambda key: hide_label.config(bg=result.cget('bg')))
 change_size_of_everything(scale=settings['scale'])
 
 main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y']}')
+main_win.attributes('-alpha', '0.975')
+main_win.attributes('-topmost', 1)
 
 
 def set_focus_from_not_my_application():
@@ -2001,8 +1937,8 @@ def set_focus_from_not_my_application():
         _mouse_move_to(*last_pos)
 
 
-if draw_animation:
-    main_win.after(20, lambda: set_focus_from_not_my_application())
+# if draw_animation:
+#     main_win.after(20, lambda: set_focus_from_not_my_application())
         
         
 def set_keyboard_layout_memory():
@@ -2021,13 +1957,9 @@ def add_hotkeys_from_other_wins_and_import():
     keyboard.add_hotkey('alt+space', set_focus_from_not_my_application)
     keyboard.add_hotkey('shift+alt', set_keyboard_layout_memory)
     keyboard.add_hotkey('win+space', set_keyboard_layout_memory)
-    main_win.attributes('-alpha', '0.975')
-    main_win.attributes('-topmost', 1)
-    pyautogui.hotkey('alt', 'tab')
-    main_win.after(50, lambda: pyautogui.hotkey('alt', 'tab'))
 
 
-main_win.after(200, add_hotkeys_from_other_wins_and_import)
+main_win.after(100, add_hotkeys_from_other_wins_and_import)
 
 
 def matching_when_cursor_on_regex(left_regex, right_regex):
@@ -2505,7 +2437,10 @@ def manage_key_event(key, just_from_added_win=False):
                 entry_box.delete(0, END)
                 entry_box.insert(END, '⮺')
                 # main_win.after(tick_symbol_time, lambda: (entry_box.delete(0, END), entry_box.insert(END, '✓'), change_width_of_entry(entry_box.get(), entry_box, result)))
-                main_win.after(after_tick_symbol_time, lambda: (entry_box.delete(0, END), entry_box.insert(END, example_value), entry_box.icursor(cursor_index), change_width_of_entry(entry_box.get(), entry_box, result)))
+                main_win.after(after_tick_symbol_time, lambda: (entry_box.delete(0, END),
+                                                                entry_box.insert(END, example_value),
+                                                                change_width_of_entry(entry_box.get(), entry_box, result)))
+                main_win.after(after_tick_symbol_time + 10, lambda: set_cursor_index(len(entry_box.get())))
             original_cursor_color = entry_box.cget('insertbackground')
             entry_box.config(insertbackground=entry_box.cget('bg'))
             main_win.after(after_tick_symbol_time, lambda: entry_box.config(insertbackground=original_cursor_color))
@@ -3219,14 +3154,31 @@ def add_to_last_examples_if_selection_or_cursor_change():
         recents['last examples'].pop(0)
 
 
+def set_cursor_index(pos):
+    global cursor_index
+    cursor_index = pos
+    entry_box.icursor(cursor_index)
+
+
 def copy_all_entry_and_result(res_val):
     pyperclip.copy(entry_box.get() + res_val)
     result.delete(0, END)
     temp_entry_value = entry_box.get()
+    pos = entry_box.index('insert')
     entry_box.delete(0, END)
-    entry_box.insert(END, '⮺ всё скопировано')
+    result.insert(END, 'всё скопировано ⮺')
+
+    original_cursor_color = entry_box.cget('insertbackground')
+    entry_box.config(insertbackground=entry_box.cget('bg'))
     change_width_of_entry(entry_box.get(), entry_box, result)
-    main_win.after(after_tick_symbol_time, lambda: (entry_box.delete(0, END), entry_box.insert(END, temp_entry_value), result.delete(0, END), calculate_result(), change_width_of_entry(entry_box.get(), entry_box, result)))
+    main_win.after(after_tick_symbol_time, lambda: (entry_box.delete(0, END),
+                                                    entry_box.insert(END, temp_entry_value),
+                                                    result.delete(0, END),
+                                                    calculate_result(),
+                                                    entry_box.config(insertbackground=original_cursor_color),
+                                                    change_width_of_entry(entry_box.get(), entry_box, result)))
+    main_win.after(after_tick_symbol_time + 10, lambda: set_cursor_index(pos))
+    return 'break'
 
     
 def set_main_focus(event):
@@ -3757,7 +3709,7 @@ def paste_text(*key):
     if 'log' in replaced_paste:
         info_log = f'{re.sub(fr'{re.escape(replaced_paste)}$', get_alternate_log_var(replaced_paste), example_value[:cursor_index])}{example_value[cursor_index:]}'
         if info_log != replaced_paste:
-            create_tape('info', info_log + ' – нажми меня, чтобы поменять местами аргументы логарифмов')
+            create_tape('info', info_log + ' – нажми меня или ctrl+tab, чтобы поменять местами аргументы логарифмов')
     return 'break'
 
     
@@ -3799,14 +3751,23 @@ def saved_state_index(event):
     set_del_mode(False)
     if not ((event.state & 0x0001) or (event.state & 0x0002) or (event.state & 0x0003)):  # не (левая кнопка (Button1) или средняя кнопка (Button2) или правая кнопка (Button3) мыши зажата)
         recents['cursor before moving calc'] = entry_box.index('insert')
+        if HEIGHT <= screen_width // 180:
+            for widget in (main_win, entry_box, result):
+                widget.config(cursor='size_ns')
+        else:
+            for widget in (main_win, entry_box, result):
+                widget.config(cursor=('xterm', 'size_ns')[event.y < HEIGHT // 6 or event.y > HEIGHT - 1 - HEIGHT // 6])
     
     
 def on_pushing_left_button(event):
-    global last_y
+    global resize_state, last_y, portion_last_y, incr_dir_up
     set_last_func_is_ctrl_shift_scroll(False)
     set_del_mode(False)
     recents['mouse coords'] = {'x': event.x_root, 'y': event.y_root}
-    last_y = event.y_root
+    portion_last_y = last_y = event.y_root
+    resize_state = event.y < HEIGHT // 6 or event.y > HEIGHT - 1 - HEIGHT // 6 or HEIGHT <= screen_width // 180
+    if resize_state:
+        incr_dir_up = event.y < HEIGHT // 6
     
     
 def on_freeing_left_button(event):
@@ -3819,10 +3780,12 @@ def on_freeing_left_button(event):
         change_selection_colors_to_normal(settings['theme'] == 'light')
     set_main_focus(event)
     recents['cursor before moving calc'] = entry_box.index('insert')
+    for widget in (main_win, entry_box, result):
+        widget.config(cursor='')
 
 
 def move_main_win(event):
-    global indexes_of_selection, cursor_index
+    global indexes_of_selection, cursor_index, resize_state, last_y, portion_last_y, incr_dir_up
     x, y, pre_x, pre_y = event.x_root, event.y_root, *recents['mouse coords'].values()
 
     if pre_x == -2 and abs(event.y_root - last_y) < 2 * TASKBAR_HEIGHT:
@@ -3834,20 +3797,37 @@ def move_main_win(event):
         recents['mouse coords'] = {'x': -1, 'y': -1} if x != pre_x and abs((y - pre_y) / (x - pre_x)) < 2.7 else {'x': -2, 'y': -2}
         pre_x, pre_y = recents['mouse coords'].values()
     if pre_x == -1:
+        for widget in (main_win, entry_box, result):
+            widget.config(cursor='xterm')
         return
-    y_coord = event.y_root - HEIGHT // 2
-    if y_coord < 0:
-        y_coord = 0
-    if y_coord > MAX_COORD:
-        y_coord = MAX_COORD
-    setting_y(y_coord)
-    main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{y_coord}')
-    change_selection_colors_to_invisible()
-    entry_box.focus_set()
-    beauty_letter_tape.wm_attributes('-topmost', 1)
-    result.delete(0, END)
-    # стрелки не из ascii дофига жрут (1200 мс), так что теперь из ascii
-    result.insert(END, f'{' ' * bool(entry_box.get())}y={f'{y_coord}↑'.ljust(len(str(MAX_COORD)) + 1)}  –{MAX_COORD - y_coord}↓ (пара значений y="пикселей от верха"  –"низа")')
+
+    if not resize_state:
+        y_coord = event.y_root - HEIGHT // 2
+        if y_coord < 0:
+            y_coord = 0
+        if y_coord > MAX_COORD:
+            y_coord = MAX_COORD
+        setting_y(y_coord)
+        main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{y_coord}')
+        change_selection_colors_to_invisible()
+        entry_box.focus_set()
+        beauty_letter_tape.wm_attributes('-topmost', 1)
+        result.delete(0, END)
+        # стрелки не из ascii дофига жрут (1200 мс), так что теперь из ascii
+        result.insert(END, f'{' ' * bool(entry_box.get())}y={f'{y_coord}↑'.ljust(len(str(MAX_COORD)) + 1)}  –{MAX_COORD - y_coord}↓ (пара значений y="пикселей от верха"  –"низа")')
+    else:
+        if abs(event.y_root - portion_last_y) > WIDTH // 100:
+            y_planc = settings['y'] + HEIGHT
+            change_text_size(increase=incr_dir_up == (event.y_root < portion_last_y))
+            if incr_dir_up:
+                setting_y(y_planc - HEIGHT)
+                main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y']}')
+            portion_last_y = event.y_root
+        for widget in (main_win, entry_box, result):
+            widget.config(cursor='size_ns')
+        change_selection_colors_to_invisible()
+        entry_box.focus_set()
+        beauty_letter_tape.wm_attributes('-topmost', 1)
     if tape: resize_and_retheme_canvas_drawings()
 
 
@@ -4528,7 +4508,7 @@ def check_theme_or_geometry_change():
     elif bool(tape) and int(tape_canvas.cget('width')) == 0 and ('абсолютно любое окно закрывают esc и ctrl+w' in (a := tape_info_label.cget('text')) or (b := re.search(r'закрыть окно .* можно правой кнопкой мыши', a))):
         if curr_time - tape_creation_time > (15, 3)[bool(b)]:
             destroy_tape()
-    elif curr_time - tape_creation_time > (1.5, 5)[bool(tape) and int(tape_canvas.cget('width')) == 0 and ' – нажми меня, чтобы поменять местами аргументы логарифмов' in tape_info_label.cget('text')]:
+    elif curr_time - tape_creation_time > (1.5, 5)[bool(tape) and int(tape_canvas.cget('width')) == 0 and ' – нажми меня или ctrl+, чтобы поменять местами аргументы логарифмов' in tape_info_label.cget('text')]:
         destroy_tape()
 
     main_win.after((50, 30)[0.49 < curr_time - last_time_round_change < 0.51], check_theme_or_geometry_change)  # проверять каждую двадцатую секунды
