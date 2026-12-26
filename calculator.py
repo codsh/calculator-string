@@ -265,7 +265,7 @@ try:
     with open(f'{FILES}/settings.json', 'r', encoding='utf-8') as settings_file:
         settings = json.load(settings_file)
 except (FileNotFoundError, json.decoder.JSONDecodeError):
-    settings = {'y': MAX_COORD, 'x': 0, 'history length': 4000, 'history type': 'history', 'theme': ('dark', 'light')[not is_dark_theme()], 'scale': 3, 'interface': 'console', 'round': 'по умолчанию'}
+    settings = {'y': MAX_COORD, 'x': 0, 'history length': 4000, 'history type': 'history', 'theme': ('dark', 'light')[not is_dark_theme()], 'scale': 3, 'interface': 'gui', 'round': 'по умолчанию'}
     rewrite_json('settings')
 if recents['rounding info longer'] == 0:
     recents['rounding info longer'] = (time.time() - recents['closing time'][-1] > 28 * DAY) * 2
@@ -5201,7 +5201,7 @@ def create_graphical_keyboard():
             ('sin', ['s']),
             ('0', ['0']),
             ('.', ['period']),
-            ('=', ['equal']),
+            ('=', ['Return']),
             ('+', ['equal']),
             ('π', ['p']),
             ('AC', ['grave'])
