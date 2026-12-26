@@ -3870,7 +3870,10 @@ def move_main_win(event):
             change_text_size(increase=incr_dir_up == (event.y_root < portion_last_y))
             if incr_dir_up:
                 setting_y(y_planc - HEIGHT)
-                main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y']}')
+                if settings['interface'] == 'console':
+                    main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y']}')
+                else:
+                    main_win.geometry(f'{int(WIDTH / 2.5)}x{HEIGHT}+{screen_width // 2 - int(WIDTH / 2.5) // 2}+{MAX_COORD // 2 - main_win.winfo_height() // 2}')
             portion_last_y = event.y_root
         for widget in (main_win, entry_box, result):
             widget.config(cursor='size_ns')
