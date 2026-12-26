@@ -137,6 +137,8 @@ def change_size_of_everything(scale, scale_was_zero=False, change_result=True):
     global max_character_amount, place_coords, last_time_main_win_geometry_change, val_before_last_main_win_geometry_change, tape
     global WIDTH, HEIGHT, MIN_X_COORD, MAX_COORD, MAX_X_COORD
     max_character_amount = (174, 174, 152, 120, 99, 71)[scale]
+    curr_winfo_center_x = main_win.winfo_x() + main_win.winfo_width() // 2
+    curr_winfo_center_y = main_win.winfo_y() + main_win.winfo_height() // 2
     
     HEIGHT = screen_width // (201, 81, 71, 61, 51, 41)[scale]
     MIN_X_COORD = screen_width // 12
@@ -155,13 +157,24 @@ def change_size_of_everything(scale, scale_was_zero=False, change_result=True):
     entry_box.config(font=('Arial', HEIGHT // 2))
     result.config(font=('Arial', HEIGHT // 2))
 
-    if added_win.title() != invisible_win_title and scale:
+    if added_win is not None and added_win.winfo_exists() and added_win.title() != invisible_win_title and scale:
         is_help = added_win.title() == 'инструкция'
         text_entry.config(font=('Arial', int(HEIGHT // (2.3, 2)[is_help]), 'bold'))
         if is_help:
             finish_to_help_win()
     change_width_of_entry(entry_box.get(), entry_box, result)
-    main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y']}')
+    if settings['interface'] == 'console':
+        main_win.geometry(
+            f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings["y"]}'
+        )
+    else:
+        try:
+            main_win.update_idletasks()
+            main_win.geometry(f'{int(WIDTH / 2.5)}x1')  # для обеспечения подстраивания геометрии пож содержимое берём координаты, которые точно меньше
+            main_win.geometry(f'+{curr_winfo_center_x - main_win.winfo_width() // 2}+'
+                              f'{curr_winfo_center_y - main_win.winfo_height() // 2}')
+        except:
+            pass
     if tape:
         tape.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y'] - HEIGHT}')
         resize_and_retheme_canvas_drawings()
@@ -252,7 +265,7 @@ try:
     with open(f'{FILES}/settings.json', 'r', encoding='utf-8') as settings_file:
         settings = json.load(settings_file)
 except (FileNotFoundError, json.decoder.JSONDecodeError):
-    settings = {'y': MAX_COORD, 'x': 0, 'history length': 4000, 'history type': 'history', 'theme': ('dark', 'light')[not is_dark_theme()], 'scale': 3, 'round': 'по умолчанию'}
+    settings = {'y': MAX_COORD, 'x': 0, 'history length': 4000, 'history type': 'history', 'theme': ('dark', 'light')[not is_dark_theme()], 'scale': 3, 'interface': 'console', 'round': 'по умолчанию'}
     rewrite_json('settings')
 if recents['rounding info longer'] == 0:
     recents['rounding info longer'] = (time.time() - recents['closing time'][-1] > 28 * DAY) * 2
@@ -320,7 +333,15 @@ if draw_animation:
     opening_animation()
 
 
-ROUND_ANSWER_TO_MANUALLY = settings['round']
+rounding = None  # поле в гуи
+def update_rounding(val):
+    global ROUND_ANSWER_TO_MANUALLY
+    ROUND_ANSWER_TO_MANUALLY = settings['round'] = val
+    if rounding is not None and rounding.winfo_exists():
+        rounding.delete(0, END)
+        rounding.insert(0, str(settings['round']))
+update_rounding(settings['round'])
+
 
 # Временная штука для программы работы без ошибки
 max_character_amount = (174, 174, 152, 120, 99, 71)[settings['scale']]
@@ -519,6 +540,9 @@ class FakeWindow():
         pass
     
     def winfo_viewable(self):
+        return False
+
+    def winfo_exists(self):
         return False
     
     def title(self):
@@ -839,7 +863,7 @@ def rescope_example(unscoped_example):
 
 def adapt_trig_depending_if_there_is_pi_in_it(unadapted_example_with_Uu):
     modified_unadaped = unadapted_example_with_Uu.replace(f'({C.pi}+0)'.replace('.', ','), 'π')
-    modified_unadaped = re.sub(r'd?(?:sin|cos|c?tg)', 'D', modified_unadaped)
+    modified_unadaped = re.sub(r'(?<!arc)d?(?:sin|cos|(?<!ar)c?tg)', 'D', modified_unadaped)
 
     modified_unadaped = re.sub(r'[^()UuπD]', '', modified_unadaped)
     for indx, i in enumerate(modified_unadaped):
@@ -857,12 +881,12 @@ def adapt_trig_depending_if_there_is_pi_in_it(unadapted_example_with_Uu):
                     modified_unadaped = modified_unadaped[:indx] + 'R' + modified_unadaped[indx + 1:]
                 break
 
-    unadapted_example_with_Uu = re.sub(r'(d?(?:sin|cos|c?tg))', r' \1 ', unadapted_example_with_Uu)
+    unadapted_example_with_Uu = re.sub(r'((?<!arc)d?(?:sin|cos|(?<!ar)c?tg))', r' \1 ', unadapted_example_with_Uu)
     unadapted_example_with_Uu = unadapted_example_with_Uu.split()
     modified_unadaped = re.sub(r'[^RD]', '', modified_unadaped)
     cnt_trig = -1
     for indx, i in enumerate(unadapted_example_with_Uu):
-        if re.fullmatch(r'd?(?:sin|cos|c?tg)', i):
+        if re.fullmatch(r'(?<!arc)d?(?:sin|cos|(?<!ar)c?tg)', i):
             cnt_trig += 1
             if (modified_unadaped[cnt_trig] == 'R') == ('d' in i):
                 unadapted_example_with_Uu[indx] = 'd' + i.replace('d', '')
@@ -936,7 +960,7 @@ def solve_example(example=None, get_raw_ans=False):
         info_if_start_rounding = f' (допиши число знаков: от {mn} до {mx} (перед/после запятой), {info_if_rounding})'
         info_if_continue_rounding = f" ({info_if_rounding})"
         if a := re.fullmatch(r'-?', example[example.index('q') + 1:cursor_or_selected_end_index]):
-            ROUND_ANSWER_TO_MANUALLY = settings['round'] = 'по умолчанию'
+            update_rounding('по умолчанию')
             return f'{f'{q_solve_example(example)} ' * (not recents['rounding info longer'] > 0)}[округление по умолчанию{info_if_start_rounding * (recents['rounding info longer'] > 0)}]'
 
         rounding_num = re.fullmatch(r'-?\d+', example[example.index('q') + 1:cursor_or_selected_end_index])
@@ -945,7 +969,7 @@ def solve_example(example=None, get_raw_ans=False):
         rounding_num = int(rounding_num[0])
         if rounding_num > mx or rounding_num < mn:
             return f'{q_solve_example(example)} [Необходимо задать количество знаков после запятой не более {mx}, но и не менее {mn}!]'
-        ROUND_ANSWER_TO_MANUALLY = settings['round'] = rounding_num
+        update_rounding(rounding_num)
         manual_round_abs = abs(ROUND_ANSWER_TO_MANUALLY)
         num_of_ending_symbols = (0 < manual_round_abs % 10 < 5 and manual_round_abs // 10 != 1) + (manual_round_abs % 10 == 1 and manual_round_abs != 11)
         return (f'{f'{q_solve_example(example)} ' * (not recents['rounding info longer'] > 0)}[{manual_round_abs} знак{('ов', 'а', '')[num_of_ending_symbols]}' +
@@ -1138,7 +1162,7 @@ def solve_example(example=None, get_raw_ans=False):
         example_brackets = example_brackets.replace('()', '').replace('Uu', '')
     example = adapt_trig_depending_if_there_is_pi_in_it(example)
     example = f'({example})'.replace('^-', '&').replace(',', '.').replace('(-', '(0-').replace('U-', 'U0-')
-    example = re.sub(r'(\+|!|div|mod|U|u|•|:|\^|-|\(|\)|(?:(?<!mo)d(?!iv))?(?:arc)?(?:sin|cos|c?tg)|ln|lg|k|log|by|e|d|arc)', r' \1 ', example)
+    example = re.sub(r'(\+|!|div|mod|U|u|•|:|\^|-|\(|\)|(?:(?<!mo)d(?!iv))?(?:arc)?(?:sin|cos|(?:(?<!ar)c)?tg)|ln|lg|k|log|by|e|d|arc)', r' \1 ', example)
     example_for_calculations = [i for i in example.replace('&', ' ^- ').split() if i]
     perfect_example = create_perfect_example(pre_example)
     
@@ -1518,10 +1542,19 @@ def create_added_win(win_type):
     is_help = win_type == '?'
     
     try:
-        added_win.destroy()
-    except NameError:
+        if added_win is not None:
+            added_win.destroy()
+    except (NameError, AttributeError, TclError):
         pass
+    
     added_win = Toplevel()
+    def on_added_win_destroy(event):
+        global added_win
+
+        if event.widget is added_win:
+            added_win = None
+
+    added_win.bind('<Destroy>', on_added_win_destroy, add='+')
     added_win.iconbitmap(f'icons/{('history', 'help')[is_help]}.ico')
     added_win.title(('история', 'инструкция')[is_help])
     
@@ -1724,6 +1757,8 @@ def shift_info_for_more_comftable_reading(key, motion_side=False):
 
 def create_tape(tape_type='undo-redo', info_blit=''):
     global tape, tape_canvas, tape_creation_time, tape_info_label, example_value
+    if settings['interface'] != 'console':
+        return
     if (not tape or int(tape_canvas.cget('width')) == 0) and tape_type == 'undo-redo':
         if tape and int(tape_canvas.cget('width')) == 0:
             destroy_tape()
@@ -1764,6 +1799,8 @@ def create_tape(tape_type='undo-redo', info_blit=''):
 
 def create_tape_base(tape_color):
     global tape
+    if settings['interface'] != 'console':
+        return
     tape = Toplevel()
     tape.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y'] - HEIGHT}')
     tape.overrideredirect(True)
@@ -1793,6 +1830,8 @@ def on_leave_rect(rect_tag):
 
 def resize_and_retheme_canvas_drawings(info_blit=''):
     global tape_canvas, tape_creation_time, tape_info_label, oval_center_x, oval_center_y, oval_radius
+    if settings['interface'] != 'console':
+        return
     tape.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y'] - HEIGHT if settings['y'] - HEIGHT > 0 else settings['y'] + HEIGHT}')
     if int(tape_canvas.cget('width')) > 0:
         tape_canvas.config(width=WIDTH, height=HEIGHT, bg=entry_box.cget('bg'))
@@ -1870,6 +1909,8 @@ min_rounding = -(24 - 1)
 
 main_win = Tk()
 main_win.overrideredirect(True) # Убрать заголовок окна
+main_win.iconbitmap('icons/calc.ico')
+main_win.title('')
 
 
 def force_entry_copy(key):
@@ -2050,6 +2091,7 @@ def delete_to_the(k):
         pre_length = -len(re.search(fr'(?:\S|{fr'\^\s*{'ujUJ'.index(last_keys_not_having_keytype_changed[-1]) + 2}\s*|' if last_keys_not_having_keytype_changed[-1] in 'ujUJ' else ''}' + 
                                     fr'{r'(?:\S|(?:(?<!^)1\s*)?/\s*2\s*)|' if last_keys_not_having_keytype_changed[-1] == 'h' else ''}' + 
                                     fr'{fr'•?\s*[Ee](?:\s*-)?\s*(?:{(3, 6, 9, 12, 15)['kMBTQkmb'.index(last_keys_not_having_keytype_changed[-1]) % 5]})\s*|' if last_keys_not_having_keytype_changed[-1] in 'kMBTQkmb' else ''}' +
+                                    fr'{fr'•?\s*3\s*√\s*|' if last_keys_not_having_keytype_changed[-1] == 'R' else ''}' +
                                     fr'{r'1\s*\+|' * bool(add_0_point_1_slash and re.match(r'\s*(?:$|[)u])', example_value[cursor_index:]))}' + fr'{r'1\s*/|[01]\s*\.|' * add_0_point_1_slash}' +
                                     fr'{r'2\s*[+•^/]|' * bool(special_cases_2plus and re.match(r'\s*(?:$|[)u])', example_value[cursor_index:]))}' + 
                                     fr'(?<=π)\s*/\s*\d|(?<=[φu)])\s*(?:/\s*(?:\d|0\.)|•\s*1\.)|(?<=[e!])\s*•\s*(?:\d|[01]\.)|(?<=[\d.πφe])\s*•\s*[πφe]|^)\s*$', example_value[:cursor_index])[0])
@@ -2137,7 +2179,7 @@ def destroy_nearby_bracks(example, arg):
     return insert_in_example(example, arg)
 
 
-def insertion_if_division_of_one(left_symbol, arg, example, destroy_nearby_scopes=False, without_one=False):
+def insertion_if_division_of_one(left_symbol, arg, example, destroy_nearby_scopes=False, without_one=False, only_phi=False):
     division_after_1_condition = re.fullmatch(r'(?:[^0-9vweE\.]|^\s*)1', exampled_value(example)[max(cursor_index - 2, 0):cursor_index])
     division_after_num_condition = re.search(r'(?<![evw])(?<![0-9.]e-)(?:\d+\.?\d*|\.\d+)/$', exampled_value(example)[:cursor_index])
     const_to_pow_condition = re.search(fr'({re.escape(arg)}\s*\^\s*)(\(?\s*-?\s*)((?:\d\s*)+\s*\.?\s*(?:\d\s*)*\s*|\.\s*(?:\d\s*)+\s*)((?(1)\s*\)?\s*|))$', example[:cursor_index])
@@ -2157,13 +2199,15 @@ def insertion_if_division_of_one(left_symbol, arg, example, destroy_nearby_scope
             example = delete_in_example(example, -len(re.search(r'(?<=[0-9.])\s*/\s*$', example[:cursor_index])[0]))
             return insert_in_example(example, f'e-{arg[1:]}')
         else:
-            return insert_in_example(example, f'{'•' if left_symbol in 'φπevwEထ)!' else ''}e{arg[1:]}')
+            return insert_in_example(example, f'{'•' if left_symbol in 'φπevwEထ)!' and not re.search(r'div$', exampled_value(example)) else ''}e{arg[1:]}')
     elif division_after_1_condition:
-        return (insert_in_example, destroy_nearby_bracks)[destroy_nearby_scopes](example, f'{('/', '-')[arg in ('d', 'arc', 'sin', 'cos', 'tg', 'ctg', 'log(', 'ln', 'lg', '√')]}{arg}')
-    elif arg == 'φ':
+        return (insert_in_example, destroy_nearby_bracks)[destroy_nearby_scopes](example, f'{('/', '-')[arg in ('w', 'v', 'd', 'arc', 'sin', 'cos', 'tg', 'ctg', 'log(', 'ln', 'lg', '√')]}{arg}')
+    elif arg == 'φ' and not only_phi:
         return (insert_in_example, destroy_nearby_bracks)[destroy_nearby_scopes](example, '!' if left_symbol in '0123456789φπevwEထu)!' else 'φ')
     else:
-        return (insert_in_example, destroy_nearby_bracks)[destroy_nearby_scopes](example, f'{'•' if (left_symbol in '0123456789φπevwEထ)!' or left_symbol == 'u' and bool(re.search(r'[0-9!)uπφeE]\s*u\s*$', example_value[:cursor_index]))) and not re.search(r'div$', exampled_value(example)) else ''}{arg}')
+        return (insert_in_example, destroy_nearby_bracks)[destroy_nearby_scopes](example, f'{'•' if left_symbol in '0123456789φπewEထ)!'
+                                                                                             or left_symbol == 'u' and bool(re.search(r'[0-9!)uπφeE]\s*u\s*$', example_value[:cursor_index]))
+                                                                                             or left_symbol == 'v' and not re.search(r'div$', exampled_value(example)) else ''}{arg}')
 
 
 def set_window_theme_border(window, is_dark_theme):
@@ -2262,7 +2306,7 @@ def manage_key_event(key, just_from_added_win=False):
         add_to_last_examples_if_selection_or_cursor_change()
     
     if not bypass:
-        keysym = key.keysym if len(key.keysym) > 1 or key.keysym in 'WMBTQIPUJCFDA' else key.keysym.lower()
+        keysym = key.keysym if len(key.keysym) > 1 or key.keysym in 'RWMBTQIPUJCFDA' else key.keysym.lower()
         keysym_char = key.char if hasattr(key, 'char') else None
             
         if keysym in ('Tab', 'Up', 'Down', 'Control_L', 'Control_R', 'Shift_L', 'Shift_R', 'Alt_L', 'Alt_R', 'Caps_Lock', 'Win_L'):
@@ -2476,7 +2520,7 @@ def manage_key_event(key, just_from_added_win=False):
             #     example_value = insert_in_example(example_value, f'e-{keysym}')
             elif keysym in ('P', 'i'):
                 # example_value = insert_in_example(example_value, f'{'/100' if symbol_left_from_cursor() in '0123456789φπeEထ)!' else '1/100'}')
-                example_value = insertion_if_division_of_one(symbol_left_from_cursor(), 'φ', example_value)
+                example_value = insertion_if_division_of_one(symbol_left_from_cursor(), 'φ', example_value, only_phi=True)
         elif keysym in ('period', 'comma'):
             if re.search(r'(?:\.\d+|w)$', exampled_value()[:cursor_index]):
                 example_value = insert_in_example(example_value, '•1.')
@@ -2494,7 +2538,7 @@ def manage_key_event(key, just_from_added_win=False):
         elif keysym == 'D':
             example_value = insert_in_example(example_value, 'div')
         elif keysym == 'm':
-            if not re.search(fr'[.,\dφπeEu)]$', exampled_value()[:cursor_index]):
+            if not re.search(fr'[.,\dφπeEu!)]$', exampled_value()[:cursor_index]):
                 should_delete_mul_or_exp = bool(re.search(r'(?:-\s*)?(?:\d\s*)+(?:[.,]\s*)?(?:\d\s*)*', example_value[:cursor_index]))
                 example_value = delete_in_example(example_value, -len(a := re.search(fr'{r'•?' * should_delete_mul_or_exp}\s*$', example_value[:cursor_index])[0]))
                 example_value = insertion_if_division_of_one(symbol_left_from_cursor(), f'E6', example_value, without_one='•' in a)
@@ -2517,6 +2561,8 @@ def manage_key_event(key, just_from_added_win=False):
             example_value = insertion_if_division_of_one(symbol_left_from_cursor(), 'π', example_value)
         elif keysym == 'r':
             example_value = insertion_if_division_of_one(symbol_left_from_cursor(), '√', example_value)
+        elif keysym == 'R':
+            example_value = insertion_if_division_of_one(symbol_left_from_cursor(), '3√', example_value)
         elif keysym == 'bar':
             example_value = insert_in_example(example_value, '|')
         elif keysym in ('backslash', 'A'):
@@ -2596,7 +2642,7 @@ def manage_key_event(key, just_from_added_win=False):
         elif keysym == 'e':
             example_value = insertion_if_division_of_one(symbol_left_from_cursor(), 'e', example_value)
         elif keysym == 'F':
-            example_value = insertion_if_division_of_one(symbol_left_from_cursor(), 'φ', example_value)
+            example_value = insertion_if_division_of_one(symbol_left_from_cursor(), 'φ', example_value, only_phi=True)
         elif keysym in ('parenleft', 'bracketleft'):
             example_value = insertion_if_division_of_one(symbol_left_from_cursor(), '(', example_value)
         elif keysym == 'o':
@@ -2733,7 +2779,7 @@ def manage_key_event(key, just_from_added_win=False):
                 if len(recents['recent examples']) > 100:
                     recents['recent examples'].pop(0)
                 
-                if history_input and added_win.title() in ('инструкция', 'история', invisible_win_title):
+                if history_input and added_win is not None and added_win.winfo_exists() and added_win.title() in ('инструкция', 'история', invisible_win_title):
                     return_rounding_to_future_state_while_making_i_last_example_future()
                     return_rounding_to_future_state_while_making_i_history_future()
                     date_time = str(datetime.datetime.today())[:-7].replace('-', '.')
@@ -3813,7 +3859,8 @@ def move_main_win(event):
         main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{y_coord}')
         change_selection_colors_to_invisible()
         entry_box.focus_set()
-        beauty_letter_tape.wm_attributes('-topmost', 1)
+        if beauty_letter_tape is not None and beauty_letter_tape.winfo_exists():
+            beauty_letter_tape.wm_attributes('-topmost', 1)
         result.delete(0, END)
         # стрелки не из ascii дофига жрут (1200 мс), так что теперь из ascii
         result.insert(END, f'{' ' * bool(entry_box.get())}y={f'{y_coord}↑'.ljust(len(str(MAX_COORD)) + 1)}  –{MAX_COORD - y_coord}↓ (пара значений y="пикселей от верха"  –"низа")')
@@ -3829,7 +3876,8 @@ def move_main_win(event):
             widget.config(cursor='size_ns')
         change_selection_colors_to_invisible()
         entry_box.focus_set()
-        beauty_letter_tape.wm_attributes('-topmost', 1)
+        if beauty_letter_tape is not None and beauty_letter_tape.winfo_exists():
+            beauty_letter_tape.wm_attributes('-topmost', 1)
     if tape: resize_and_retheme_canvas_drawings()
 
 
@@ -3993,9 +4041,11 @@ def highlight_all_words(text_widget, word_to_find, tag_name="highlight"):
 
 
 def highlight_all_words_if_instruction(keysym_char):
-    if added_win.title() == 'инструкция' and keysym_char:
-        text_entry.tag_config('highlight', background=text_entry.tag_cget('sel', 'background'))
-        highlight_all_words(text_entry, example_value, 'highlight')
+    if added_win is not None and added_win.winfo_exists():
+        if added_win.title() == 'инструкция' and keysym_char:
+            # Здесь оставь существующее тело условия
+            text_entry.tag_config('highlight', background=text_entry.tag_cget('sel', 'background'))
+            highlight_all_words(text_entry, example_value, 'highlight')
 
 
 def rank_text(key=None):
@@ -4062,12 +4112,21 @@ def change_history_type(*key):
     main_win.after(1000, calculate_result)
 
 
+def create_destroy_gui(*key):
+    if settings['interface'] == 'gui':
+        settings['interface'] = 'console'
+        delete_graphical_keyboard()
+    else:
+        settings['interface'] = 'gui'
+        create_graphical_keyboard()
+
+
 for val, func in {'a': select_all, 'c': copy_text, 'x': cut_text, 'v': paste_text, 'y': ctrl_y, 'z': ctrl_z,
                   's': lambda key: save_example_to_history(example_to_save=entry_box.get()), 'w': close_main_win_with_layout_switching,
                   'h': lambda key: create_added_win('h'), 'f': rank_text, **{i: (lambda key: main_win.event_generate('<question>')) for i in ('q', 'i')},
                   'l': lambda key: change_size_of_everything(1), 'm': lambda key: change_size_of_everything(3), 'b': lambda key: change_size_of_everything(5),
                   **{i: move_to_edges for i in 'eud'}, 'k': lambda key: virtual_keyboard.toggle_keyboard(main_win, help_text=help_text, theme=settings['theme']),
-                  'n': change_history_type}.items():
+                  'n': change_history_type, 'g': create_destroy_gui}.items():
     for key in (val, val.upper()):
         main_win.bind(f'<Control-{key}>', func)
 
@@ -4075,7 +4134,7 @@ def manage_all_of_that_right_button_shit(key):
     if deletion_mode:
         cut_text(key)
         set_del_mode(False)
-    elif added_win.title() != invisible_win_title:
+    elif added_win_is_alive() and added_win.title() != invisible_win_title:
         manage_not_main_window_close()
     else:
         create_added_win('h')
@@ -4235,7 +4294,7 @@ def on_leave(event):
     
     
 def focus_in(event):
-    if added_win.title() == 'инструкция':
+    if added_win is not None and added_win.winfo_exists() and added_win.title() == 'инструкция':
         top_text_index = text_entry.index("@0,0")
         current_text_index = text_entry.index(INSERT)
         has_selection = False
@@ -4256,13 +4315,14 @@ def focus_in(event):
 
     entry_box.config(bg=('#' + '27' * 3, '#' + 'e2' * 3)[settings['theme'] == 'light'])
     result.config(bg=entry_box.cget('bg'))
-    change_size_of_everything(scale=settings['scale'], scale_was_zero=True, change_result=False)
+    if settings['interface'] == 'console':
+        change_size_of_everything(scale=settings['scale'], scale_was_zero=True, change_result=False)
     config_fg_and_insertbackground()
-    if added_win.focus_displayof() is not None:
+    if added_win is not None and added_win.winfo_exists() and added_win.focus_displayof() is not None:
         main_win.after(50, lambda: blink_fake_cursor(None))
     if 'virtual_keyboard' in globals():
         virtual_keyboard.show_keyboard()
-    if added_win.title() == 'инструкция':   
+    if added_win is not None and added_win.winfo_exists() and added_win.title() == 'инструкция': 
         main_win.after(50, lambda: text_entry.yview(top_text_index))
         text_entry.mark_set(INSERT, current_text_index)
         if has_selection:
@@ -4381,10 +4441,10 @@ main_win.bind('<Leave>', on_leave)
 
 def close_main_win():
     global added_win
-    if added_win.winfo_viewable() and added_win.title() == 'инструкция':
+    if added_win is not None and added_win.winfo_exists() and added_win.winfo_viewable() and added_win.title() == 'инструкция':
         create_added_win('h')
         manage_not_main_window_close()
-    elif added_win.winfo_viewable():
+    elif added_win is not None and added_win.winfo_exists() and added_win.winfo_viewable():
         manage_not_main_window_close()
     elif virtual_keyboard._vkb and not virtual_keyboard._vkb.destroyed and virtual_keyboard._vkb.visible:
         virtual_keyboard.delete_keyboard()
@@ -4410,16 +4470,37 @@ def config_fg_and_insertbackground():
     elif not is_num(result.get().replace('=', ''), correct_answer_num_symbols) and example_value not in ('ထ', '+ထ', '-ထ'):
         result.config(fg=('#' + 'a8' * 3, '#' + '37' * 3)[theme_is_light])
     change_selection_colors_to_normal(theme_is_light)
+
+
+def added_win_is_alive():
+    try:
+        return added_win is not None and bool(added_win.winfo_exists())
+    except TclError:
+        return False
         
 
 def change_theme(event):
     global tape, beauty_letter_tape, beauty_letter_tape_canvas, coord_x_beauty_shift, last_time_main_win_were_focused, space_initialized
     global space_bg_stars, space_bright_stars, space_meteors
+
+    added_win_name = None
+
+    try:
+        if added_win is not None and added_win.winfo_exists():
+
+            title = added_win.title()
+
+            if title == 'история':
+                added_win_name = 'h'
+            elif title == 'инструкция':
+                added_win_name = '?'
+    except TclError:
+        pass
     theme_is_light = settings['theme'] == 'light'
     settings['theme'] = ('light', 'dark')[theme_is_light]
     
     added_win_in_focus, text_entry_in_focus = False, False
-    if added_win.title() != invisible_win_title:
+    if added_win_is_alive() and added_win.title() != invisible_win_title:
         scroll_pos = text_entry.yview()[0]
         cursor_pos = text_entry.index(INSERT)
         start_sel, end_sel = (text_entry.index(SEL_FIRST), text_entry.index(SEL_LAST)) if text_entry.tag_ranges(SEL) else (cursor_pos, cursor_pos)
@@ -4428,7 +4509,8 @@ def change_theme(event):
     selected = recents['last examples'][-1][4]
     focus_in(event)
     virtual_keyboard.recreate_keyboard(settings['theme'])
-    create_added_win((None, 'h', '?')[(added_win.title() == 'история') + (added_win.title() == 'инструкция') * 2])
+    if added_win_name is not None:
+        create_added_win(added_win_name)
     
     # Важно для не смены курсора и самого примера
     entry_box.delete(0, END)
@@ -4438,15 +4520,20 @@ def change_theme(event):
     
     if selected:
         entry_box.select_range(*selected.values())
+
+    if settings['interface'] != 'console': set_window_theme_border(window=main_win, is_dark_theme=settings['theme'] == 'dark')
     
     if not (added_win_in_focus or text_entry_in_focus):
         entry_box.focus_set()
-        if not beauty_letter_tape:
-            beauty_letter_tape = Toplevel()
-            beauty_letter_tape.overrideredirect(True)
-            beauty_letter_tape_canvas = Canvas(beauty_letter_tape, bg=result.cget('bg'), borderwidth=0, highlightthickness=0)
-            beauty_letter_tape_canvas.pack(fill="both", expand=True)
-        beauty_letter_tape.wm_attributes('-topmost', 1)
+        if not (added_win_in_focus or text_entry_in_focus):
+            entry_box.focus_set()
+
+            if beauty_letter_tape is not None:
+                try:
+                    if beauty_letter_tape.winfo_exists():
+                        beauty_letter_tape.wm_attributes('-topmost', 1)
+                except TclError:
+                    pass
     else:
         text_entry.yview_moveto(scroll_pos)
         if added_win_in_focus or text_entry_in_focus:
@@ -4457,7 +4544,7 @@ def change_theme(event):
         text_entry.tag_remove(SEL, '1.0', 'end')
         text_entry.tag_add(SEL, start_sel, end_sel)
 
-        if added_win.title() != invisible_win_title: set_window_theme_border(window=added_win, is_dark_theme=settings['theme'] == 'dark')
+        if added_win_is_alive() and added_win.title() != invisible_win_title: set_window_theme_border(window=added_win, is_dark_theme=settings['theme'] == 'dark')
     if tape: resize_and_retheme_canvas_drawings()
     close_label.config(fg=entry_box.cget('fg'), bg=result.cget('bg'))
     hide_label.config(fg=entry_box.cget('fg'), bg=result.cget('bg'))
@@ -4660,7 +4747,7 @@ def animate_light_letters():
         beauty_letter_tape_canvas.pack(fill="both", expand=True)
 
     # Условие активности пользователя (180 секунд ещё не прошло)
-    if result.winfo_height() != HEIGHT or time.time() < last_time_main_win_were_focused + 180:
+    if (result.winfo_height() != HEIGHT or time.time() < last_time_main_win_were_focused + 180) or settings['interface'] == 'gui':
         beauty_letter_tape.attributes('-alpha', '0')
         if result.winfo_height() != HEIGHT:
             last_time_main_win_were_focused = time.time()
@@ -4825,6 +4912,506 @@ calculate_result()
 
 if time.time() - recents['closing time'][-1] > 15:
     change_text('', 0, len(entry_box.get()))
-    ROUND_ANSWER_TO_MANUALLY = settings['round'] = 'по умолчанию'
+    update_rounding('по умолчанию')
+
+
+
+graphical_keyboard = None
+graphical_keyboard_bindings = []
+keyboard_original_geometry = None
+keyboard_original_minsize = None
+
+
+def delete_graphical_keyboard():
+    global graphical_keyboard
+    global graphical_keyboard_bindings
+    global keyboard_original_geometry
+    global keyboard_original_minsize
+
+    main_win.overrideredirect(True)
+    main_win.wm_attributes('-topmost', True)
+    main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{MAX_LOW_COORD}')
+
+    for widget, sequence, binding_id in graphical_keyboard_bindings:
+        try:
+            widget.unbind(sequence, binding_id)
+        except TclError:
+            pass
+
+    graphical_keyboard_bindings.clear()
+
+    if graphical_keyboard is not None:
+        try:
+            if graphical_keyboard.winfo_exists():
+                graphical_keyboard.destroy()
+        except TclError:
+            pass
+
+        graphical_keyboard = None
+
+    if keyboard_original_geometry is not None:
+        try:
+            main_win.minsize(*keyboard_original_minsize)
+            main_win.geometry(keyboard_original_geometry)
+        except TclError:
+            pass
+
+        keyboard_original_geometry = None
+        keyboard_original_minsize = None
+
+
+def create_graphical_keyboard():
+    global graphical_keyboard
+    global graphical_keyboard_bindings
+    global keyboard_original_geometry
+    global keyboard_original_minsize
+    global rounding
+    global WIDTH
+
+    delete_graphical_keyboard()
+
+    main_win.update_idletasks()
+    main_win.overrideredirect(False)
+    main_win.protocol('WM_DELETE_WINDOW', close_main_win_with_layout_switching)
+    main_win.wm_attributes('-topmost', False)
+    keyboard_original_geometry = main_win.geometry()
+    keyboard_original_minsize = main_win.minsize()
+
+    rounding = None
+    colors = {
+        'bg': '#202020',
+        'button': '#303030',
+        'hover': '#454545',
+        'fg': '#eeeeee',
+        'entry': '#292929',
+        'border': '#555555'
+    }
+
+    parent = entry_box.master
+
+    keyboard = Frame(parent, bg=colors['bg'], bd=0, highlightthickness=0)
+    graphical_keyboard = keyboard
+
+    keyboard.grid_columnconfigure(0, weight=1)
+    keyboard.grid_columnconfigure(1, weight=0)
+
+    keypad = Frame(keyboard, bd=0, highlightthickness=0)
+    keypad.grid(row=0, column=0, sticky='nsew')
+
+    sidebar = Frame(keyboard, bd=0, highlightthickness=0)
+    sidebar.grid(row=0, column=1, sticky='ns')
+
+    buttons = []
+    side_buttons = []
+
+    keycodes = {
+        **{str(i): ord(str(i)) for i in range(10)},
+        **{chr(i): ord(chr(i).upper())
+           for i in range(ord('a'), ord('z') + 1)},
+        **{chr(i).upper(): ord(chr(i).upper())
+           for i in range(ord('a'), ord('z') + 1)},
+        'BackSpace': 8,
+        'Return': 13,
+        'period': 190,
+        'plus': 187,
+        'minus': 189,
+        'asterisk': 56,
+        'slash': 191,
+        'parenleft': 57,
+        'parenright': 48,
+        'exclam': 49,
+        'percent': 53,
+        'bar': 220,
+        'equal': 187,
+        'comma': 188
+    }
+
+    def send_key(keysym):
+        keycode = keycodes.get(keysym)
+
+        if keycode is None:
+            return
+
+        if main_win.focus_get() != entry_box:
+            return
+
+        entry_box.event_generate(
+            '<KeyPress>',
+            keysym=keysym,
+            keycode=keycode
+        )
+
+    def send_sequence(sequence):
+        for keysym in sequence:
+            send_key(keysym)
+
+    def add_hover(button):
+        button.bind(
+            '<Enter>',
+            lambda event: event.widget.configure(bg=colors['hover'])
+        )
+        button.bind(
+            '<Leave>',
+            lambda event: event.widget.configure(bg=colors['button'])
+        )
+
+    added_windows = {
+        'h': None,
+        '?': None
+    }
+
+    def toggle_added_win(name):
+        window = added_windows[name]
+
+        if window is not None:
+            try:
+                if window.winfo_exists():
+                    window.destroy()
+                    added_windows[name] = None
+                    return
+            except TclError:
+                pass
+
+        previous = set(main_win.winfo_children())
+        create_added_win(name)
+
+        for widget in main_win.winfo_children():
+            if widget not in previous and isinstance(widget, Toplevel):
+                added_windows[name] = widget
+
+                def clear_reference(event, key=name, target=widget):
+                    if event.widget is target:
+                        added_windows[key] = None
+
+                widget.bind('<Destroy>', clear_reference, add='+')
+                break
+
+    def make_side_button(symbol, command):
+        button = Button(
+            sidebar,
+            text=symbol,
+            command=command,
+            font=('Arial', max(10, HEIGHT // 2)),
+            relief='flat',
+            bd=0,
+            takefocus=False,
+            cursor='hand2',
+            highlightthickness=0,
+            bg=colors['button'],
+            fg=colors['fg'],
+            activebackground=colors['hover'],
+            activeforeground=colors['fg']
+        )
+
+        button.pack(
+            fill='both',
+            expand=True,
+            padx=0,
+            pady=0,
+            ipadx=0,
+            ipady=0
+        )
+
+        side_buttons.append(button)
+        add_hover(button)
+
+        return button
+
+    history_button = make_side_button(
+        '◷',
+        lambda: toggle_added_win('h')
+    )
+
+    instruction_button = make_side_button(
+        '?',
+        lambda: toggle_added_win('?')
+    )
+
+    def toggle_theme():
+        main_win.event_generate('<Control-t>')
+        main_win.after_idle(sync_theme)
+
+    theme_button = make_side_button('☾', toggle_theme)
+
+    def change_rounding(event=None):
+        global ROUND_ANSWER_TO_MANUALLY
+        value = rounding.get().strip()
+
+        if value in ('', '-', 'по умолчанию'):
+            ROUND_ANSWER_TO_MANUALLY = settings['round'] = 'по умолчанию'
+        else:
+            ROUND_ANSWER_TO_MANUALLY = settings['round'] = int(value)
+        calculate_result()
+
+        return 'break'
+
+    layout = [
+        [
+            ('()', ['o']),
+            ('d', ['d']),
+            ('||', ['backshash']),
+            ('²', ['u']),
+            ('³', ['j']),
+            ('√', ['r']),
+            ('³√', ['R']),
+            ('округление', [])
+        ],
+        [
+            ('by', ['b']),
+            ('arc', ['a']),
+            ('|', ['bar']),
+            ('(', ['parenleft']),
+            (')', ['parenright']),
+            ('^', ['w']),
+            ('w', ['W']),
+            ('!', ['exclam'])
+        ],
+        [
+            ('ln', ['n']),
+            ('ctg', ['C']),
+            ('7', ['7']),
+            ('8', ['8']),
+            ('9', ['9']),
+            ('/', ['slash']),
+            ('v', ['v']),
+            ('div', ['D'])
+        ],
+        [
+            ('lg', ['g']),
+            ('tg', ['t']),
+            ('4', ['4']),
+            ('5', ['5']),
+            ('6', ['6']),
+            ('×', ['x']),
+            ('φ', ['P']),
+            ('mod', ['m'])
+        ],
+        [
+            ('log', ['l']),
+            ('cos', ['c']),
+            ('1', ['1']),
+            ('2', ['2']),
+            ('3', ['3']),
+            ('−', ['minus']),
+            ('e', ['e']),
+            ('←', ['BackSpace'])
+        ],
+        [
+            ('000', ['z']),
+            ('sin', ['s']),
+            ('0', ['0']),
+            ('.', ['period']),
+            ('=', ['equal']),
+            ('+', ['equal']),
+            ('π', ['p']),
+            ('AC', ['grave'])
+        ]
+    ]
+
+    for row_index, row in enumerate(layout):
+        for column_index, (label, sequence) in enumerate(row):
+            if label == 'округление':
+                def validate_rounding(value):
+                    if value in ('', '-', 'по умолчанию'):
+                        return True
+
+                    if not value.lstrip('-').isdigit():
+                        return False
+
+                    return -23 <= int(value) <= 17
+
+                rounding = Entry(
+                    keypad,
+                    width=12,
+                    justify='center',
+                    relief='flat',
+                    bd=0,
+                    highlightthickness=1,
+                    font=('Arial', max(8, HEIGHT // 2)),
+                    takefocus=True,
+                    bg=colors['entry'],
+                    fg=colors['fg'],
+                    insertbackground=colors['fg'],
+                    highlightbackground=colors['border'],
+                    highlightcolor=colors['border'],
+                    validate='key',
+                    validatecommand=(
+                        keypad.register(validate_rounding),
+                        '%P'
+                    )
+                )
+
+                rounding.insert(
+                    0,
+                    'по умолчанию'
+                    if settings.get('round') == 'по умолчанию'
+                    else str(settings.get('round', ''))
+                )
+                rounding.grid(
+                    row=row_index,
+                    column=column_index,
+                    sticky='nsew',
+                    padx=0,
+                    pady=0
+                )
+
+                def rounding_focus_in(event=None):
+                    if rounding.get() == 'по умолчанию':
+                        rounding.delete(0, 'end')
+
+                def rounding_focus_out(event=None):
+                    if not rounding.get():
+                        rounding.insert(0, 'по умолчанию')
+
+                rounding.bind('<FocusIn>', rounding_focus_in)
+                rounding.bind('<FocusOut>', rounding_focus_out)
+                rounding.bind('<KeyRelease>', change_rounding)
+                rounding.bindtags((rounding, 'Entry'))
+                continue
+
+            main_win.update_idletasks()
+            inner_y = max(2, int(main_win.winfo_height() * 0.2))
+            inner_x = max(2, int(main_win.winfo_width() * 0.2))
+
+            button = Button(
+                keypad,
+                text=label,
+                command=lambda seq=sequence: send_sequence(seq),
+                font=('Arial', max(8, HEIGHT // 2)),
+                relief='flat',
+                bd=0,
+                takefocus=False,
+                cursor='hand2',
+                highlightthickness=0
+            )
+
+            button.grid(
+                row=row_index,
+                column=column_index,
+                sticky='nsew',
+                ipadx=inner_x,
+                ipady=inner_y
+            )
+
+            buttons.append(button)
+            add_hover(button)
+
+    for column in range(8):
+        keypad.grid_columnconfigure(column, weight=1, uniform='keys')
+
+    for row in range(6):
+        keypad.grid_rowconfigure(row, weight=1, uniform='rows')
+
+    def sync_theme(event=None):
+        try:
+            light = settings['theme'] == 'light'
+            set_window_theme_border(window=main_win, is_dark_theme=not light)
+
+            colors.update({
+                'bg': '#f1f1f1' if light else '#202020',
+                'button': '#fafafa' if light else '#303030',
+                'hover': '#dedede' if light else '#454545',
+                'fg': '#242424' if light else '#eeeeee',
+                'entry': '#ffffff' if light else '#292929',
+                'border': '#c8c8c8' if light else '#555555'
+            })
+
+            theme_button.configure(text='☀' if light else '☾')
+
+            keyboard.configure(bg=colors['bg'])
+            keypad.configure(bg=colors['bg'])
+            sidebar.configure(bg=colors['bg'])
+
+            for button in buttons + side_buttons:
+                button.configure(
+                    bg=colors['button'],
+                    fg=colors['fg'],
+                    activebackground=colors['hover'],
+                    activeforeground=colors['fg']
+                )
+
+            if rounding is not None:
+                rounding.configure(
+                    bg=colors['entry'],
+                    fg=colors['fg'],
+                    insertbackground=colors['fg'],
+                    highlightbackground=colors['border'],
+                    highlightcolor=colors['border']
+                )
+
+        except TclError:
+            pass
+
+    def update_keyboard_size(event=None):
+        font_size = max(8, HEIGHT // 2)
+
+        for button in buttons:
+            button.configure(font=('Arial', font_size))
+
+        for button in side_buttons:
+            button.configure(font=('Segoe UI Symbol', font_size))
+
+        if rounding is not None:
+            rounding.configure(font=('Arial', font_size))
+
+   
+    def position_keyboard(event=None):
+        if not keyboard.winfo_exists():
+            return
+
+        parent.update_idletasks()
+
+        y = entry_box.winfo_y() + entry_box.winfo_height()
+        available_height = max(1, parent.winfo_height() - y)
+
+        keyboard.place(
+            x=0,
+            y=y,
+            relwidth=1,
+            height=available_height
+        )
+
+        update_keyboard_size()
+        keyboard.update_idletasks()
+
+        required_height = y + keyboard.winfo_reqheight()
+        main_win.minsize(470, required_height)
+
+        if main_win.winfo_height() < required_height:
+            main_win.geometry(
+                f'{main_win.winfo_width()}x{required_height}'
+            )
+
+
+    bindings = [
+        (main_win, '<Configure>', position_keyboard),
+        (entry_box, '<Configure>', position_keyboard),
+        (
+            main_win,
+            '<Control-t>',
+            lambda event: main_win.after_idle(sync_theme)
+        ),
+        (
+            main_win,
+            '<Map>',
+            lambda event: main_win.after_idle(sync_theme)
+        )
+    ]
+
+    for widget, sequence, callback in bindings:
+        binding_id = widget.bind(sequence, callback, add='+')
+        graphical_keyboard_bindings.append(
+            (widget, sequence, binding_id)
+        )
+
+    main_win.update_idletasks()
+    sync_theme()
+    position_keyboard()
+    main_win.geometry(f'{int(WIDTH / 2.5)}x{HEIGHT}+{screen_width // 2 - int(WIDTH / 2.5) // 2}+{MAX_COORD // 2 - main_win.winfo_height() // 2}')
+
+    return keyboard
+
+if settings['interface'] == 'gui':
+    create_graphical_keyboard()
 
 main_win.mainloop()
