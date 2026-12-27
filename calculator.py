@@ -3501,23 +3501,17 @@ def replace_paste_symbols(string):
 def get_alternate_log_var(pasted_log_val):
     pasted_log_val = replace_abs_signs_if_spaces_but_leave_outer_scopes(pasted_log_val)
     pasted_log_val = re.sub(fr'((?:by|log)\s*)((?:√\s*)*{num_construct_with_spaces}(?:\s*!)*)', r'\1(\2)', pasted_log_val[1:-1].replace('U', '(U').replace('u', 'u)'))
-    print(pasted_log_val)
     # pasted_log_val = re.sub(fr'({construct_with_num_or_roots_and_factorials})', r'(\1)', )
 
     while re.search(r'\(([^()]*)\)', pasted_log_val):
         old_pasted_log_val = pasted_log_val
-        print('----')
         while re.search(a := r'log\s*((?:√\s*)*)\(([^()]*)\)((?:\s*!)*)\s*by\s*((?:√\s*)*)\(([^()]*)\)((?:\s*!)*)', pasted_log_val):
             pasted_log_val = re.sub(a, r'log\4&@@&@@\5@&&@&&\6by\1&@@&@@\2@&&@&&\3', pasted_log_val)
-        print(pasted_log_val)
         pasted_log_val = re.sub(r'\(([^()]*)\)', r'[&@@&@@]\1[@&&@&&]', pasted_log_val)
-        print(pasted_log_val)
         pasted_log_val = re.sub(r'(\)\s*by\s*)((?:√\s*)*)\[&@@&@@\]([^()]*?)\[@&&@&&\]', r'\1\2(\3)', pasted_log_val)
-        print(pasted_log_val)
         pasted_log_val = re.sub(r'(log\s*)((?:√\s*)*)\[&@@&@@\]([^()]*)\[@&&@&&\]((?:\s*!)*)(\s*by\s*\()', r'\1\2(\3)\4\5', pasted_log_val)
         pasted_log_val = re.sub(r'\[&@@&@@\]', r'&@@&@@', pasted_log_val)
         pasted_log_val = re.sub(r'\[@&&@&&\]', r'@&&@&&', pasted_log_val)
-        print(pasted_log_val)
         if old_pasted_log_val == pasted_log_val:
             return 'непарность скобок мешает вставке логарифма! ' + pasted_log_val.replace('(', '<').replace(')', '>').replace('&@@&@@', '(').replace('@&&@&&', ')')
     # re.sub(fr'\(({construct_with_num_or_roots_and_factorials})\)', r'\1', )
