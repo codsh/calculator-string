@@ -2524,7 +2524,7 @@ def manage_key_event(key, just_from_added_win=False):
             #     example_value = insert_in_example(example_value, f'e-{keysym}')
             elif keysym in ('P', 'i'):
                 # example_value = insert_in_example(example_value, f'{'/100' if symbol_left_from_cursor() in '0123456789φπeEထ)!' else '1/100'}')
-                example_value = insertion_if_division_of_one(symbol_left_from_cursor(), 'φ', example_value, only_phi=True)
+                example_value = insertion_if_division_of_one(symbol_left_from_cursor(), 'φ', example_value, only_phi=keysym == 'P')
         elif keysym in ('period', 'comma'):
             if re.search(r'(?:\.\d+|w)$', exampled_value()[:cursor_index]):
                 example_value = insert_in_example(example_value, '•1.')
@@ -3500,13 +3500,24 @@ def replace_paste_symbols(string):
 
 def get_alternate_log_var(pasted_log_val):
     pasted_log_val = replace_abs_signs_if_spaces_but_leave_outer_scopes(pasted_log_val)
-    pasted_log_val = re.sub(fr'((?:by|log)\s*)({num_construct_with_spaces})', r'\1(\2)', pasted_log_val[1:-1].replace('U', '(U').replace('u', 'u)'))
+    pasted_log_val = re.sub(fr'((?:by|log)\s*)((?:√\s*)*{num_construct_with_spaces}(?:\s*!)*)', r'\1(\2)', pasted_log_val[1:-1].replace('U', '(U').replace('u', 'u)'))
+    print(pasted_log_val)
     # pasted_log_val = re.sub(fr'({construct_with_num_or_roots_and_factorials})', r'(\1)', )
 
     while re.search(r'\(([^()]*)\)', pasted_log_val):
         old_pasted_log_val = pasted_log_val
-        pasted_log_val = re.sub(r'log\(([^()]*)\)by\(([^()]*)\)', r'log&@@&@@\2@&&@&&by&@@&@@\1@&&@&&', pasted_log_val)
-        pasted_log_val = re.sub(r'(?<!by)(?<!log)\(([^()]*)\)', r'&@@&@@\1@&&@&&', pasted_log_val)
+        print('----')
+        while re.search(a := r'log\s*((?:√\s*)*)\(([^()]*)\)((?:\s*!)*)\s*by\s*((?:√\s*)*)\(([^()]*)\)((?:\s*!)*)', pasted_log_val):
+            pasted_log_val = re.sub(a, r'log\4&@@&@@\5@&&@&&\6by\1&@@&@@\2@&&@&&\3', pasted_log_val)
+        print(pasted_log_val)
+        pasted_log_val = re.sub(r'\(([^()]*)\)', r'[&@@&@@]\1[@&&@&&]', pasted_log_val)
+        print(pasted_log_val)
+        pasted_log_val = re.sub(r'(\)\s*by\s*)((?:√\s*)*)\[&@@&@@\]([^()]*?)\[@&&@&&\]', r'\1\2(\3)', pasted_log_val)
+        print(pasted_log_val)
+        pasted_log_val = re.sub(r'(log\s*)((?:√\s*)*)\[&@@&@@\]([^()]*)\[@&&@&&\]((?:\s*!)*)(\s*by\s*\()', r'\1\2(\3)\4\5', pasted_log_val)
+        pasted_log_val = re.sub(r'\[&@@&@@\]', r'&@@&@@', pasted_log_val)
+        pasted_log_val = re.sub(r'\[@&&@&&\]', r'@&&@&&', pasted_log_val)
+        print(pasted_log_val)
         if old_pasted_log_val == pasted_log_val:
             return 'непарность скобок мешает вставке логарифма! ' + pasted_log_val.replace('(', '<').replace(')', '>').replace('&@@&@@', '(').replace('@&&@&&', ')')
     # re.sub(fr'\(({construct_with_num_or_roots_and_factorials})\)', r'\1', )
@@ -3601,6 +3612,8 @@ def paste_text(*key):
                     item2 = re.sub(r'log\(([^;()]*)(?:;|\)by\(|\)base\()([^;()]*)\)', r'log&@@&@@\1@&&@&&by&@@&@@\2@&&@&&', item2)
                     item2 = re.sub(fr'log{num_construct}\(([^()]*)\)', r'log&@@&@@\2@&&@&&by&@@&@@\1@&&@&&', item2)
                     item2 = re.sub(r'(?<!by)(?<!log)\(([^()]*)\)', r'&@@&@@\1@&&@&&', item2)
+                    item2 = re.sub(r'\(([^()]*)\)', r'&@@&@@\1@&&@&&', item2)
+                    item2 = re.sub(r'((?:by|log)\s*)((?:√\s*)*)&@@&@@([^()]*)@&&@&&', r'\1\2(\3)', item2)
                     if old_cycle_step_item2 == item2:
                         item2 = 'ошибка вставки! ' + item2.replace('(', '<').replace(')', '>').replace('&@@&@@', '(').replace('@&&@&&', ')')
                         break
@@ -3728,12 +3741,15 @@ def paste_text(*key):
             replaced_paste = replace_abs_signs_if_spaces_but_leave_outer_scopes(replaced_paste)
             replaced_paste = replaced_paste[1:-1].replace('U', '(U').replace('u', 'u)')
 
-            replaced_paste = re.sub(fr'((?:by|log)\s*)({num_construct_with_spaces})', r'\1(\2)', replaced_paste)
+            replaced_paste = re.sub(fr'((?:by|log)\s*)((?:√\s*)*{num_construct_with_spaces}(?:\s*!)*)', r'\1(\2)', replaced_paste)
+            replaced_paste = re.sub(fr'(log\s*)\({num_construct_with_spaces}\)(\s*(?:\(|U))', r'\1\2\3', replaced_paste)
             while re.search(a := r'\(([^()]*)\)', replaced_paste):
                 old_cycle_step_replaced_paste = replaced_paste
                 replaced_paste = re.sub(r'log\(([^;()]*)(?:;|\)by\(|\)base\()([^;()]*)\)', r'log&@@&@@\1@&&@&&by&@@&@@\2@&&@&&', replaced_paste)
                 replaced_paste = re.sub(fr'log{num_construct_with_spaces}\s*\(([^;()]*)\)', r'log&@@&@@\2@&&@&&by&@@&@@\1@&&@&&', replaced_paste)
-                replaced_paste = re.sub(r'(?<!by)(?<!log)\(([^();]*)\)', r'&@@&@@\1@&&@&&', replaced_paste)
+                replaced_paste = re.sub(r'\(([^();]*)\)', r'&@@&@@\1@&&@&&', replaced_paste)
+                replaced_paste = re.sub(r'(\)\s*by\s*)((?:√\s*)*)&@@&@@([^()]*)@&&@&&', r'\1\2(\3)', replaced_paste)
+                replaced_paste = re.sub(r'(log\s*)((?:√\s*)*)&@@&@@([^()]*)@&&@&&((?:\s*!)*)(\s*by\s*\()', r'\1\2(\3)\4\5', replaced_paste)
                 if old_cycle_step_replaced_paste == replaced_paste:
                     replaced_paste = 'ошибка вставки! ' + replaced_paste.replace('(', '<').replace(')', '>').replace('&@@&@@', '(').replace('@&&@&&', ')')
                     break
@@ -4603,7 +4619,7 @@ def check_theme_or_geometry_change():
     elif bool(tape) and int(tape_canvas.cget('width')) == 0 and ('абсолютно любое окно закрывают esc и ctrl+w' in (a := tape_info_label.cget('text')) or (b := re.search(r'закрыть окно .* можно правой кнопкой мыши', a))):
         if curr_time - tape_creation_time > (15, 3)[bool(b)]:
             destroy_tape()
-    elif curr_time - tape_creation_time > (1.5, 5)[bool(tape) and int(tape_canvas.cget('width')) == 0 and ' – нажми меня или ctrl+, чтобы поменять местами аргументы логарифмов' in tape_info_label.cget('text')]:
+    elif curr_time - tape_creation_time > (1.5, 5)[bool(tape) and int(tape_canvas.cget('width')) == 0 and ' – нажми меня или ctrl+tab, чтобы поменять местами аргументы логарифмов' in tape_info_label.cget('text')]:
         destroy_tape()
 
     main_win.after((50, 30)[0.49 < curr_time - last_time_round_change < 0.51], check_theme_or_geometry_change)  # проверять каждую двадцатую секунды
