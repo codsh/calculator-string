@@ -131,6 +131,10 @@ def change_width_of_entry(text, entry1, entry2):
     else:
         entry1.place(x=1, y=0, width=entry_text_length + 4, height=HEIGHT)
         entry2.place(x=entry_text_length + 2, y=0, width=(WIDTH - 2) - (entry_text_length + 1), height=HEIGHT)
+
+
+def get_height(scale):
+    return screen_width // (201, 81, 71, 61, 51, 41)[scale]
     
     
 def change_size_of_everything(scale, scale_was_zero=False, change_result=True):
@@ -140,10 +144,10 @@ def change_size_of_everything(scale, scale_was_zero=False, change_result=True):
     curr_winfo_center_x = main_win.winfo_x() + main_win.winfo_width() // 2
     curr_winfo_center_y = main_win.winfo_y() + main_win.winfo_height() // 2
     
-    HEIGHT = screen_width // (201, 81, 71, 61, 51, 41)[scale]
+    HEIGHT = get_height(scale)
     MIN_X_COORD = screen_width // 12
 
-    WIDTH = screen_width - 2 * MIN_X_COORD
+    WIDTH = screen_width - 2 * MIN_X_COORD * (settings['interface'] == 'console')
     MAX_COORD = screen_height - get_taskbar_height() - HEIGHT
     MAX_X_COORD = screen_width - MIN_X_COORD - 8 * 2
     if abs(settings['y'] - recents['mid']) <= HEIGHT and (settings['scale'] != scale or scale_was_zero):
@@ -170,9 +174,9 @@ def change_size_of_everything(scale, scale_was_zero=False, change_result=True):
     else:
         try:
             main_win.update_idletasks()
-            main_win.geometry(f'{int(WIDTH / 2.5)}x1')  # для обеспечения подстраивания геометрии пож содержимое берём координаты, которые точно меньше
-            main_win.geometry(f'+{curr_winfo_center_x - main_win.winfo_width() // 2}+'
-                              f'{curr_winfo_center_y - main_win.winfo_height() // 2}')
+            main_win.geometry(f'{HEIGHT * 3 * 6}x{HEIGHT * 2 * 6}')  # для обеспечения подстраивания геометрии пож содержимое берём координаты, которые точно меньше
+            main_win.geometry(f'+{curr_winfo_center_x - HEIGHT * 3 * 6 // 2}+'
+                              f'{curr_winfo_center_y - HEIGHT * 2 * 6 // 2}')
         except:
             pass
     if tape:
@@ -348,7 +352,7 @@ max_character_amount = (174, 174, 152, 120, 99, 71)[settings['scale']]
 
 HEIGHT = screen_width // (201, 81, 71, 61, 51, 41)[settings['scale']]
 
-WIDTH = screen_width - 2 * MIN_X_COORD
+WIDTH = screen_width - 2 * MIN_X_COORD * (settings['interface'] == 'console')
 MAX_COORD = screen_height - TASKBAR_HEIGHT - HEIGHT
 
 if recents['low'] != MAX_COORD:
@@ -3865,15 +3869,16 @@ def move_main_win(event):
         # стрелки не из ascii дофига жрут (1200 мс), так что теперь из ascii
         result.insert(END, f'{' ' * bool(entry_box.get())}y={f'{y_coord}↑'.ljust(len(str(MAX_COORD)) + 1)}  –{MAX_COORD - y_coord}↓ (пара значений y="пикселей от верха"  –"низа")')
     else:
-        if abs(event.y_root - portion_last_y) > WIDTH // 100:
+        incr = incr_dir_up == (event.y_root < portion_last_y)
+        if abs(event.y_root - portion_last_y) >= (abs(HEIGHT - get_height(min(5, max(1, settings['scale'] + (-1, 1)[incr])))), WIDTH // 100)[settings['interface'] != 'console']:
             y_planc = settings['y'] + HEIGHT
-            change_text_size(increase=incr_dir_up == (event.y_root < portion_last_y))
+            change_text_size(increase=incr)
             if incr_dir_up:
                 setting_y(y_planc - HEIGHT)
                 if settings['interface'] == 'console':
                     main_win.geometry(f'{WIDTH}x{HEIGHT}+{MIN_X_COORD}+{settings['y']}')
                 else:
-                    main_win.geometry(f'{int(WIDTH / 2.5)}x{HEIGHT}+{screen_width // 2 - int(WIDTH / 2.5) // 2}+{MAX_COORD // 2 - main_win.winfo_height() // 2}')
+                    main_win.geometry(f'{HEIGHT * 3 * 6}x{HEIGHT * 2 * 6}+{screen_width // 2 - HEIGHT * 3 * 6 // 2}+{MAX_COORD // 2 - HEIGHT * 2 * 6 // 2}')
             portion_last_y = event.y_root
         for widget in (main_win, entry_box, result):
             widget.config(cursor='size_ns')
@@ -4117,10 +4122,8 @@ def change_history_type(*key):
 
 def create_destroy_gui(*key):
     if settings['interface'] == 'gui':
-        settings['interface'] = 'console'
         delete_graphical_keyboard()
     else:
-        settings['interface'] = 'gui'
         create_graphical_keyboard()
 
 
@@ -4925,6 +4928,12 @@ keyboard_original_geometry = None
 keyboard_original_minsize = None
 
 
+def set_interface_state_with_width(interface_type):
+    global WIDTH
+    settings['interface'] = interface_type
+    WIDTH = screen_width - 2 * MIN_X_COORD * (settings['interface'] == 'console')
+
+
 def delete_graphical_keyboard():
     global graphical_keyboard
     global graphical_keyboard_bindings
@@ -4961,6 +4970,7 @@ def delete_graphical_keyboard():
 
         keyboard_original_geometry = None
         keyboard_original_minsize = None
+    set_interface_state_with_width('console')
 
 
 def create_graphical_keyboard():
@@ -4990,13 +5000,14 @@ def create_graphical_keyboard():
         'border': '#555555'
     }
 
-    parent = entry_box.master
+    parent = main_win
 
     keyboard = Frame(parent, bg=colors['bg'], bd=0, highlightthickness=0)
     graphical_keyboard = keyboard
 
     keyboard.grid_columnconfigure(0, weight=1)
     keyboard.grid_columnconfigure(1, weight=0)
+    keyboard.grid_rowconfigure(0, weight=1)
 
     keypad = Frame(keyboard, bd=0, highlightthickness=0)
     keypad.grid(row=0, column=0, sticky='nsew')
@@ -5225,7 +5236,7 @@ def create_graphical_keyboard():
 
                 rounding = Entry(
                     keypad,
-                    width=12,
+                    width=5,
                     justify='center',
                     relief='flat',
                     bd=0,
@@ -5345,8 +5356,20 @@ def create_graphical_keyboard():
         except TclError:
             pass
 
+    keyboard_font_size = None
+
     def update_keyboard_size(event=None):
-        font_size = max(8, HEIGHT // 2)
+        nonlocal keyboard_font_size
+
+        cell_width = max(1, keypad.winfo_width() // 8)
+        cell_height = max(1, keypad.winfo_height() // 6)
+
+        font_size = max(6, min(24, int(min(cell_width, cell_height) * 0.35)))
+
+        if font_size == keyboard_font_size:
+            return
+
+        keyboard_font_size = font_size
 
         for button in buttons:
             button.configure(font=('Arial', font_size))
@@ -5364,8 +5387,12 @@ def create_graphical_keyboard():
 
         parent.update_idletasks()
 
-        y = entry_box.winfo_y() + entry_box.winfo_height()
-        available_height = max(1, parent.winfo_height() - y)
+        y = (
+            entry_box.winfo_rooty()
+            - main_win.winfo_rooty()
+            + entry_box.winfo_height()
+        )
+        available_height = max(1, main_win.winfo_height() - y)
 
         keyboard.place(
             x=0,
@@ -5373,21 +5400,14 @@ def create_graphical_keyboard():
             relwidth=1,
             height=available_height
         )
-
-        update_keyboard_size()
-        keyboard.update_idletasks()
-
-        required_height = y + keyboard.winfo_reqheight()
-        main_win.minsize(470, required_height)
-
-        if main_win.winfo_height() < required_height:
-            main_win.geometry(
-                f'{main_win.winfo_width()}x{required_height}'
-            )
+        main_win.after_idle(update_keyboard_size)
 
 
     bindings = [
-        (main_win, '<Configure>', position_keyboard),
+        (main_win, '<Configure>', lambda event: (
+            position_keyboard(event)
+            if event.widget is main_win else None
+        )),
         (entry_box, '<Configure>', position_keyboard),
         (
             main_win,
@@ -5410,7 +5430,9 @@ def create_graphical_keyboard():
     main_win.update_idletasks()
     sync_theme()
     position_keyboard()
-    main_win.geometry(f'{int(WIDTH / 2.5)}x{HEIGHT}+{screen_width // 2 - int(WIDTH / 2.5) // 2}+{MAX_COORD // 2 - main_win.winfo_height() // 2}')
+    main_win.geometry(f'{HEIGHT * 3 * 6}x{HEIGHT * 2 * 6}+{screen_width // 2 - HEIGHT * 3 * 6 // 2}+{MAX_COORD // 2 - HEIGHT * 2 * 6 // 2}')
+
+    set_interface_state_with_width('gui')
 
     return keyboard
 
