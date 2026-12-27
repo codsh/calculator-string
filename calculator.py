@@ -1562,10 +1562,10 @@ def create_added_win(win_type):
     added_win.iconbitmap(f'icons/{('history', 'help')[is_help]}.ico')
     added_win.title(('история', 'инструкция')[is_help])
     
-    added_win.geometry(f'{WIDTH}x{MAX_COORD - 2 * TASKBAR_HEIGHT}+{settings['x'] + 8}+0')
+    added_win.geometry(f'{WIDTH}x{MAX_COORD - 2 * TASKBAR_HEIGHT * (settings["interface"] == "console")}+{settings["x"] + 8}+0')
     if is_help:
         added_win.resizable(width=True, height=True)
-        added_win.maxsize(WIDTH, MAX_COORD - 2 * TASKBAR_HEIGHT)
+        added_win.maxsize(WIDTH, MAX_COORD - 2 * TASKBAR_HEIGHT * (settings["interface"] == "console"))
     
     added_win.focus_set()
     added_win.protocol('WM_DELETE_WINDOW', lambda: manage_not_main_window_close())
@@ -1576,7 +1576,7 @@ def create_added_win(win_type):
                       bd=0, exportselection=0, padx=0, pady=0)
     
     text_entry.tag_config("highlight", background=('#' + '11' * 3, '#' + 'e8' * 3)[theme_is_light])
-    text_entry.place(x=14, y=0, width=WIDTH + 1, height=MAX_COORD - 2 * TASKBAR_HEIGHT)
+    text_entry.place(x=14, y=0, width=WIDTH + 1, height=MAX_COORD - 2 * TASKBAR_HEIGHT * (settings["interface"] == "console"))
     
     scrollbar_style = ttk.Style()
     scrollbar_style.theme_use('classic')
@@ -1662,7 +1662,7 @@ def change_help_geometry():
     widget_font = font.Font(font=('Arial', int(HEIGHT // 2)))
     lines = text_entry.get("1.0", "end-1c").split('\n')
     line_with_max_pixels = None if not lines else max(widget_font.measure(line) for line in lines)
-    added_win.geometry(f'{min(line_with_max_pixels + 8 * 2 + 1, WIDTH + 8 * 2 + 1)}x{MAX_COORD - 2 * TASKBAR_HEIGHT}+{settings['x']}+0')
+    added_win.geometry(f'{min(line_with_max_pixels + 8 * 2 + 1, WIDTH + 8 * 2 + 1)}x{MAX_COORD - 2 * TASKBAR_HEIGHT * (settings['interface'] == "console")}+{settings['x']}+0')
 
 
 def finish_to_help_win():
@@ -1686,6 +1686,8 @@ def finish_to_help_win():
         val = ('', '✓', 4 * ' ')[(weight == 'bold') + (i == tag_rows[1])] + val
         color = ((black,) * 4 + (blue, green, gray) + (red,) * 4)[sum([i >= el for el in tag_rows])]
         text_entry.insert(END, val, f'help_{color}_{weight}')
+    if settings['interface'] != 'console':
+        added_win.wm_attributes('-topmost', 1)
 
     change_help_geometry()
 
@@ -1693,14 +1695,17 @@ def finish_to_help_win():
 def finish_to_history_win():
     theme_is_light = settings['theme'] == 'light'
     
-    added_win.wm_attributes("-transparentcolor", ('#' + '10' * 3, '#' + 'e9' * 3)[settings['theme'] == 'light'])
     added_win.bind('<Control-Alt-Up>', lambda key: scroll_text(-1))
     added_win.bind('<Control-Alt-Down>', lambda key: scroll_text(1))
-    added_win.overrideredirect(True)
+    if settings['interface'] == 'console':
+        added_win.overrideredirect(True)
+        added_win.wm_attributes("-transparentcolor", ('#' + '10' * 3, '#' + 'e9' * 3)[settings['theme'] == 'light'])
+    else:
+        added_win.state('zoomed')
     added_win.wm_attributes('-topmost', 1)
-    added_win.geometry(f'{WIDTH + 8 * 2 + 1}x{MAX_COORD - 2 * TASKBAR_HEIGHT}+{settings['x']}+0')
-    
-    
+    added_win.geometry(f'{(WIDTH + 8 * 2 + 1, WIDTH // 2)[settings["interface"] != "console"]}x{MAX_COORD - 2 * TASKBAR_HEIGHT * (settings["interface"] == "console")}+{settings["x"]}+0')
+
+
     color1 = ('#' + 'b0' * 3, '#' + '2f' * 3)[theme_is_light]
     color2 = ('#' + '90' * 3, '#' + '5f' * 3)[theme_is_light]
     [text_entry.tag_config(f'history_{color1}', foreground=color1), text_entry.tag_config(f'history_{color2}', foreground=color2)]
@@ -1709,7 +1714,8 @@ def finish_to_history_win():
     for i in range(history_of_calculations.count('\n') + 1):
         text_entry.tag_add('highlight', f'{i + 1}.0', f'{i + 1}.end')
     text_entry.focus_set()
-    text_entry.tag_add(SEL, '1.0', 'end')
+    if settings['interface'] == 'console':
+        text_entry.tag_add(SEL, '1.0', 'end')
 
 
 def get_tape_scale():
@@ -3962,7 +3968,7 @@ def move_added_win(event):
     if x_coord > MAX_X_COORD:
         x_coord = MAX_X_COORD
     setting_x(x_coord)
-    added_win.geometry(f'{added_win.winfo_width()}x{MAX_COORD - 2 * TASKBAR_HEIGHT}+{x_coord}+0')
+    added_win.geometry(f'{added_win.winfo_width()}x{MAX_COORD - 2 * TASKBAR_HEIGHT * (settings["interface"] == "console")}+{x_coord}+0')
     return 'break'
 
 
