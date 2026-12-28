@@ -332,7 +332,7 @@ def opening_animation(duration_ms=400):
     root.mainloop()
 
 
-draw_animation = time.time() - recents['closing time'][-2] >= 0# 60 * DAY  # animation condition
+draw_animation = time.time() - recents['closing time'][-2] >= 60 * DAY  # 60 * DAY  # animation condition
 if draw_animation:
     opening_animation()
 
