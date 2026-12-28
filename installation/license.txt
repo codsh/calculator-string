@@ -1,9 +1,17 @@
-ЛИЦЕНЗИОННОЕ СОГЛАШЕНИЕ / TERMS OF USE
+CalcLazy - fast string calculator for Windows
+Copyright (C) 2026 codsh (https://github.com/codsh)
 
-Используя данный продукт (далее — "Продукт"), вы безоговорочно соглашаетесь со следующими условиями:
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-1. ОТКАЗ ОТ ОТВЕТСТВЕННОСТИ: ПРОДУКТ ПРЕДОСТАВЛЯЕТСЯ НА УСЛОВИЯХ «КАК ЕСТЬ» (AS IS). АВТОР НЕ НЕСЕТ НИКАКОЙ ЮРИДИЧЕСКОЙ, ФИНАНСОВОЙ ИЛИ ИНОЙ ОТВЕТСТВЕННОСТИ ЗА ЛЮБЫЕ СБОИ, БАГИ, ОШИБКИ ИЛИ ОГРАНИЧЕНИЯ В РАБОТЕ ПРОДУКТА (ИНСТРУКЦИЯ ПО ОГРАНИЧЕНИЯМ ДОСТУПНА ПО НАЖАТИЮ НА ЗНАК "?" В СТРОКЕ ИНТЕРФЕЙСА). АВТОР НЕ ОТВЕЧАЕТ ЗА ЛЮБОЙ ПРЯМОЙ ИЛИ КОСВЕННЫЙ УЩЕРБ, ВОЗНИКШИЙ В ХОДЕ ЭКСПЛУАТАЦИИ.
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
 
-2. СБОИ В ВЫЧИСЛЕНИЯХ: ДАННЫЙ ПРОДУКТ ЯВЛЯЕТСЯ КАЛЬКУЛЯТОРОМ И МОЖЕТ ДОПУСКАТЬ МАТЕМАТИЧЕСКИЕ ИЛИ ЛОГИЧЕСКИЕ ОШИБКИ. ВЫ И ТОЛЬКО ВЫ НЕСЕТЕ ПОЛНУЮ ОТВЕТСТВЕННОСТЬ ЗА ПРОВЕРКУ РЕЗУЛЬТАТОВ ВЫЧИСЛЕНИЙ И КАЧЕСТВО ПОЛУЧЕННЫХ ДАННЫХ. ПЕРЕДИСПОЛЬЗОВАНИЕМ РЕЗУЛЬТАТОВ В СУЩЕСТВЕННЫХ ЦЕЛЯХ ПЕРЕПРОВЕРЯЙТЕ ИХ САМОСТОЯТЕЛЬНО.
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-3. УСЛОВИЯ МОДИФИКАЦИИ (ФОРКОВ): В случае модификации, улучшения или создания производных продуктов на основе данного Продукта, вы обязуетесь предоставить автору (GitHub: codsh) безотзывное, бесплатное (безвыплатное), всемирное право на использование, копирование, изменение и распространение ваших улучшений и форков.
+Программа распространяется на условиях лицензии GNU GPL v3.0 (полный текст лицензии доступен в файле LICENSE.txt).

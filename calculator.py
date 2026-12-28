@@ -2096,8 +2096,8 @@ def delete_to_the(k):
         example_value = delete_in_example(example_value, -len(i[0]))
         example_value = insert_in_example(example_value, ('√', 'e' + '-' * (last_keys_not_having_keytype_changed[-1] == 'minus'))[last_keys_not_having_keytype_changed[-1] != 'r'])
     elif cursor_index > 0 and k == -1 or cursor_index < len(example_value) and k == 1:
-        add_0_point_1_slash = bool(re.search(r'(?:[^0-9veE\.]|^)\s*1\s*[+/]\s*|(?:[^0-9\.]\s*|^)[01]\s*\.\s*', example_value[:cursor_index])) and bool(re.search(r'\s*(?:$|[)u])', example_value[cursor_index:]))
-        special_cases_2plus = bool(re.search(r'(?:(?:[+-•/^√(U]|^)\s*2\s*[•^]|[•/^√]\s*2\s*[+/])\s*', example_value[:cursor_index])) and bool(re.match(r'\s*(?:$|)', example_value[cursor_index:]))
+        add_0_point_1_slash = bool(re.search(r'(?:[^0-9veE\.]|^)\s*1\s*[+/]\s*|(?:[^0-9\.]\s*|^)[01]\s*\.\s*$', example_value[:cursor_index])) and bool(re.match(r'\s*(?:$|[)u])', example_value[cursor_index:]))
+        special_cases_2plus = bool(re.search(r'(?:(?:[+-•/^√(U]|^)\s*2\s*[•^]|[•/^√]\s*2\s*[+/])\s*$', example_value[:cursor_index])) and bool(re.match(r'\s*(?:$|)', example_value[cursor_index:]))
         pre_length = -len(re.search(fr'(?:\S|{fr'\^\s*{'ujUJ'.index(last_keys_not_having_keytype_changed[-1]) + 2}\s*|' if last_keys_not_having_keytype_changed[-1] in 'ujUJ' else ''}' + 
                                     fr'{r'(?:\S|(?:(?<!^)1\s*)?/\s*2\s*)|' if last_keys_not_having_keytype_changed[-1] == 'h' else ''}' + 
                                     fr'{fr'•?\s*[Ee](?:\s*-)?\s*(?:{(3, 6, 9, 12, 15)['kMBTQkmb'.index(last_keys_not_having_keytype_changed[-1]) % 5]})\s*|' if last_keys_not_having_keytype_changed[-1] in 'kMBTQkmb' else ''}' +
@@ -2789,7 +2789,7 @@ def manage_key_event(key, just_from_added_win=False):
                 if len(recents['recent examples']) > 100:
                     recents['recent examples'].pop(0)
                 
-                if history_input and added_win is not None and added_win.winfo_exists() and added_win.title() in ('инструкция', 'история', invisible_win_title):
+                if history_input and added_win.title() in ('инструкция', 'история', invisible_win_title):
                     return_rounding_to_future_state_while_making_i_last_example_future()
                     return_rounding_to_future_state_while_making_i_history_future()
                     date_time = str(datetime.datetime.today())[:-7].replace('-', '.')
@@ -3824,7 +3824,7 @@ def saved_state_index(event):
                 widget.config(cursor='size_ns')
         else:
             for widget in (main_win, entry_box, result):
-                widget.config(cursor=('xterm', 'size_ns')[event.y < HEIGHT // 6 or event.y > HEIGHT - 1 - HEIGHT // 6])
+                widget.config(cursor=('xterm', 'size_ns')[event.y < HEIGHT // 8 or event.y > HEIGHT - 1 - HEIGHT // 8])
     
     
 def on_pushing_left_button(event):
@@ -3833,9 +3833,9 @@ def on_pushing_left_button(event):
     set_del_mode(False)
     recents['mouse coords'] = {'x': event.x_root, 'y': event.y_root}
     portion_last_y = last_y = event.y_root
-    resize_state = event.y < HEIGHT // 6 or event.y > HEIGHT - 1 - HEIGHT // 6 or HEIGHT <= screen_width // 180
+    resize_state = event.y < HEIGHT // 8 or event.y > HEIGHT - 1 - HEIGHT // 8 or HEIGHT <= screen_width // 180
     if resize_state:
-        incr_dir_up = event.y < HEIGHT // 6
+        incr_dir_up = event.y < HEIGHT // 8
     
     
 def on_freeing_left_button(event):
@@ -5042,6 +5042,8 @@ def create_graphical_keyboard():
            for i in range(ord('a'), ord('z') + 1)},
         'BackSpace': 8,
         'Return': 13,
+        'grave': 192,
+        'backslash': 220,
         'period': 190,
         'plus': 187,
         'minus': 189,
@@ -5074,6 +5076,32 @@ def create_graphical_keyboard():
     def send_sequence(sequence):
         for keysym in sequence:
             send_key(keysym)
+
+    def bind_repeat(button, sequence):
+        state = {'job': None, 'pressed': False}
+
+        def repeat():
+            if not state['pressed']:
+                return
+
+            send_sequence(sequence)
+            state['job'] = button.after(70, repeat)
+
+        def start(event):
+            state['pressed'] = True
+            send_sequence(sequence)
+            state['job'] = button.after(400, repeat)
+
+        def stop(event):
+            state['pressed'] = False
+
+            if state['job'] is not None:
+                button.after_cancel(state['job'])
+                state['job'] = None
+
+        button.bind('<ButtonPress-1>', start, add='+')
+        button.bind('<ButtonRelease-1>', stop, add='+')
+        button.bind('<Leave>', stop, add='+')
 
     def add_hover(button):
         button.bind(
@@ -5179,7 +5207,7 @@ def create_graphical_keyboard():
         [
             ('()', ['o']),
             ('d', ['d']),
-            ('||', ['backshash']),
+            ('||', ['backslash']),
             ('²', ['u']),
             ('³', ['j']),
             ('√', ['r']),
@@ -5306,7 +5334,6 @@ def create_graphical_keyboard():
             button = Button(
                 keypad,
                 text=label,
-                command=lambda seq=sequence: send_sequence(seq),
                 font=('Arial', max(8, HEIGHT // 2)),
                 relief='flat',
                 bd=0,
@@ -5325,6 +5352,7 @@ def create_graphical_keyboard():
 
             buttons.append(button)
             add_hover(button)
+            bind_repeat(button, sequence)
 
     for column in range(8):
         keypad.grid_columnconfigure(column, weight=1, uniform='keys')
